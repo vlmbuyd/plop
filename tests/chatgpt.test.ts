@@ -18,6 +18,7 @@ test('restores a saved subscription session, refreshes once, and uses the accoun
   };
   const previous = {client:'oaiapp_fixture',subject:'test-user',email:'test@example.invalid',token:'old',refresh:'refresh',expires:0};
   const calls: string[] = [];
+  let body = "";
   const request = async (target: string | URL, options: RequestInit) => {
     const url=String(target);
     calls.push(url);
@@ -32,6 +33,7 @@ test('restores a saved subscription session, refreshes once, and uses the accoun
     if (url.endsWith('/models')) {
       return Response.json({models:[{slug:'gpt-visible',display_name:'Visible',visibility:'list'},{slug:'gpt-hidden',display_name:'Hidden',visibility:'hidden'}]});
     }
+    body = String(options.body);
     assert.equal(JSON.parse(options.body as string).model,'gpt-visible');
     return new Response('data: {"type":"response.output_text.delta","delta":"응답"}\n\ndata: {"type":"response.completed"}\n\n');
   };
@@ -48,6 +50,11 @@ test('restores a saved subscription session, refreshes once, and uses the accoun
     const history=[{role:'user',content:'테스트'}];
     await assert.rejects(model.ask(history,'gpt-hidden'),/모델/);
     assert.equal(await model.ask(history,'gpt-visible'),'응답');
+    const image = 'data:image/jpeg;base64,/9j/AA==';
+    await model.ask(history,'gpt-visible','test',undefined,image);
+    assert.deepEqual(JSON.parse(body).input[0].content,[{type:'input_text', text:'테스트'},{type:'input_image',image_url:image,detail:'auto'}]);
+    assert.equal(history[0].content, '테스트');
+    await assert.rejects(model.ask(history,'gpt-visible','test',undefined,'https://example.org'),/사진/);
     assert.equal((await model.signOut()).remoteRevoked,true);
     assert.deepEqual(JSON.parse(await readFile(sessionFile,'utf8')),{client:previous.client,subject:previous.subject,email:previous.email});
     assert.equal((await model.status()).connected,false);

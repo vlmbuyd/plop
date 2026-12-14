@@ -1,3 +1,4 @@
+import {useChatImage} from './useChatImage';
 import {usePersona} from '../persona';
 import {workspaceStorage as localStorage} from '../workspaceStorage';
 import {appSnapshot, applyAppOps, navigate, type AppSnapshot} from '../agentTools';
@@ -61,7 +62,7 @@ function stamp(at: number) {
   return day + ' ' + time.format(at);
 }
 
-type Request = {controller: AbortController; input: string; thread: string};
+type Request = {controller: AbortController; input: string; thread: string; hasImage?: boolean};
 
 // The renderer owns pending work. Switching tabs can replace every chat view.
 type Activity = {request?: Request; saving?: boolean};
@@ -79,7 +80,7 @@ function activity(thread: string, next?: Activity) {
 
 function interrupt(request: Request) {
   request.controller.abort();
-  pushChat({role: 'agent', by: '플롭', text: '답변을 중단했어요.', error: true, retry: request.input}, request.thread);
+  pushChat({role: 'agent', by: '플롭', text: '답변을 중단했어요.', error: true, retry: request.hasImage ? undefined : request.input}, request.thread);
 }
 
 export function AgentChat(props: Props) {
@@ -146,7 +147,7 @@ export function AgentChat(props: Props) {
     getText: () => inputRef.current?.value ?? text,
     getSelection: () => { const el = inputRef.current; return el && document.activeElement === el ? [el.selectionStart, el.selectionEnd] : undefined; },
     setText: (value, selection) => { setText(value); if (selection) requestAnimationFrame(() => { const el = inputRef.current; if (el && document.activeElement === el && el.value === value && !composing.current) el.setSelectionRange(...selection); }); },
-    onSend: value => void send(value),
+    onSend: value => void send(value, false, true),
   });
 
   const focusInput = () => inputRef.current?.focus({preventScroll: true});
@@ -271,38 +272,50 @@ export function AgentChat(props: Props) {
     });
   }
 
-  async function send(raw?: string, retry = false) {
-    const input = (raw ?? inputRef.current?.value ?? text).trim();
+  const photo = useChatImage(id, current.provider, busy || !!review || dictation.state !== 'off', setNotice, value => {
+    setText([inputRef.current?.value, value].filter(Boolean).join('\n'));
+    focusInput();
+  });
+
+  async function send(raw?: string, retry = false, dictated = false) {
+    const composer = raw === undefined || dictated;
+    if (composer && (photo.pending || (photo.image && (!photo.canSend || modelBlocked)))) return;
+    const image = composer ? photo.image : undefined;
+    const input = (raw ?? inputRef.current?.value ?? text).trim() || (image ? '이 이미지의 내용을 설명하고 일정이 있으면 정리해 줘.' : '');
     sendAfterCompose.current = false;
     if (!input || pending.has(id) || loadChats().active !== id) return;
     if (review) { setNotice('먼저 아래 변경 내용을 저장하거나 취소해 주세요.'); scrollToEnd(); return; }
     const last = log.at(-1);
-    if (raw === undefined && !edited && last?.check && !last.check.answer) {
+    if (!image && raw === undefined && !edited && last?.check && !last.check.answer) {
       const answer = deadlineAnswer(input);
       if (answer) return answerDeadline(last, answer, input);
     }
-    const localOnly = !!guidanceRequest(input, profileRef.current.replyGuidance);
+    const localOnly = !image && !!guidanceRequest(input, profileRef.current.replyGuidance);
     if (modelBlocked && !localOnly) {
       if (raw && !retry && !text) setText(input);
       return;
     }
-    if (edited && input === edited.original) { setNotice('내용을 바꾼 뒤 보내 주세요.'); return; }
+    if (!image && edited && input === edited.original) { setNotice('내용을 바꾼 뒤 보내 주세요.'); return; }
     if (!retry && input === lastSent.current.text && Date.now() - lastSent.current.at < 400) return;
     lastSent.current = {text: input, at: Date.now()};
     if (raw === undefined || raw === readDraft(id)) setText(edited?.draft ?? '');
     setEdited(undefined);
     setNotice('');
     setAway(false);
-    const request = {controller: new AbortController(), input, thread: id};
+    const request = {controller: new AbortController(), input, thread: id, hasImage: !!image};
     activity(id, {request});
     const baseline = itemsRef.current;
     const history = retry ? historyLog.slice(0, -2) : historyLog;
-    pushChat({role: 'user', text: input, ...(localOnly ? {localOnly} : {})}, id);
+    pushChat({role: 'user', text: image ? '[이미지] ' + input : input, ...(localOnly ? {localOnly} : {})}, id);
     try {
       const snapshot = profileReady ? profileRef.current : await profileStore.read();
       const reply = await runAgent(input, baseline, current, history, current.provider === 'local' ? '플롭' : current.label,
-        snapshot, props.contextDate, request.controller.signal);
+        snapshot, props.contextDate, request.controller.signal, image);
       if (request.controller.signal.aborted || loadChats().active !== id) return;
+      if (image) {
+        if (!reply.error) photo.clear();
+        else if (!readDraft(id)) setText(input);
+      }
       // Once saving starts, cancellation must not suggest an already-saved action was stopped.
       activity(id);
       if (reply.localOnly) {
@@ -355,12 +368,12 @@ export function AgentChat(props: Props) {
         if (reply.remember) void saveProfile(p => addMemory(p, reply.remember!, 'conversation'));
       } else {
         const {by, chips, error, changes} = reply;
-        say({text: reply.text, by, chips, error, changes, categoryUndo, profileUndo, retry: !reply.review && !reply.remember && !categoryUndo && !profileUndo ? input : undefined});
+        say({text: reply.text, by, chips, error, changes, categoryUndo, profileUndo, retry: !image && !reply.review && !reply.remember && !categoryUndo && !profileUndo ? input : undefined});
         if (reply.review) setChatReview(id, reply.review);
         if (reply.remember) void saveProfile(p => addMemory(p, reply.remember!, 'conversation'));
       }
     } catch (e) {
-      if (!request.controller.signal.aborted) say({error: true, text: (e as Error).message, retry: input});
+      if (!request.controller.signal.aborted) say({error: true, text: (e as Error).message, retry: image ? undefined : input});
     } finally {
       if (pending.get(id)?.request === request) activity(id);
     }
@@ -444,7 +457,7 @@ export function AgentChat(props: Props) {
       if (plainEnter(e) && dictation.state === 'off') sendAfterCompose.current = true;
       return;
     }
-    if (e.key === 'ArrowUp' && !text && !edited && !busy && !review && dictation.state === 'off') {
+    if (e.key === 'ArrowUp' && !photo.image && !text && !edited && !busy && !review && dictation.state === 'off') {
       const previous = [...log].reverse().find(entry => entry.role === 'user');
       if (previous) { e.preventDefault(); editMessage(previous); }
     }
@@ -471,7 +484,7 @@ export function AgentChat(props: Props) {
 
 
   return (
-    <section className={`agent agent-${variant}`} aria-label="플롭 채팅" style={props.style}
+    <section {...photo.handlers} className={`agent agent-${variant}`} aria-label="플롭 채팅" style={props.style}
       onKeyDown={e => {
         if (e.defaultPrevented || e.nativeEvent.isComposing) return;
         if ((e.metaKey || e.ctrlKey) && e.code === 'KeyF') { e.preventDefault(); setFinding(true); searchRef.current?.select(); }
@@ -635,8 +648,10 @@ export function AgentChat(props: Props) {
         </div>
       )}
       {dictation.error && dictation.state === 'off' && <p className="dictation-error" role="alert">{dictation.error}</p>}
+      {photo.preview}
       <form className={`agent-form${dictation.state === 'listening' ? ' is-listening' : ''}`} onSubmit={e => { e.preventDefault(); if (dictation.state !== 'off') dictation.stop(true); else void send(); }}>
         <label className="sr-only" htmlFor={`agent-input-${variant}`}>플롭에게 말하기</label>
+        {photo.button}
         <textarea id={`agent-input-${variant}`} ref={inputRef} rows={1} value={text}
           placeholder={`${persona.name}에게 말하기`}
           spellCheck={false} autoComplete="off"
@@ -652,7 +667,7 @@ export function AgentChat(props: Props) {
         )}
         {thinking
           ? <button type="button" className="primary send" aria-label="답변 중단" title={props.fullPage ? "답변 중단 (Esc)" : "답변 중단"} onClick={stop}><span className="chat-stop" /></button>
-          : <button type="submit" className="primary send" aria-label="보내기" disabled={!text.trim() || (modelBlocked && !guidanceRequest(text, profile.replyGuidance) && !(log.at(-1)?.check && deadlineAnswer(text))) || saving || !!review || dictation.state === 'polishing' || dictation.state === 'starting'}><Icon name="send" size={17} /></button>}
+          : <button type="submit" className="primary send" aria-label="보내기" disabled={photo.pending || (photo.image ? !photo.canSend || modelBlocked : !text.trim()) || (modelBlocked && !guidanceRequest(text, profile.replyGuidance) && !(log.at(-1)?.check && deadlineAnswer(text))) || saving || !!review || dictation.state === 'polishing' || dictation.state === 'starting'}><Icon name="send" size={17} /></button>}
       </form>
       {props.children}
       {props.fullPage && <div className="chat-hints">

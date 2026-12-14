@@ -72,7 +72,7 @@ function createClaude({spawnImpl = spawn, execFileImpl = execFile, home = os.hom
     if (!signedIn) throw Error('Claude 구독 로그인을 확인하지 못했어요. Claude Code에서 구독 계정으로 로그인한 뒤 다시 시도해 주세요.');
   }
 
-  async function ask(history, model, system, signal) {
+  async function ask(history, model, system, signal, image) {
     if (!CLAUDE_MODELS.some(m => m.id === model) || !validHistory(history) || typeof system !== 'string') {
       throw Error('모델 또는 메시지를 확인해 주세요.');
     }
@@ -80,6 +80,14 @@ function createClaude({spawnImpl = spawn, execFileImpl = execFile, home = os.hom
     if (!bin) throw Error('이 Mac에서 Claude Code(claude 명령)를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.');
     const args = ['-p', '--model', model, '--output-format', 'json', '--tools', '', '--strict-mcp-config',
       '--setting-sources', '', '--settings', '{"forceLoginMethod":"claudeai"}', '--no-session-persistence', '--system-prompt', system];
+    let prompt = transcript(history);
+    if (image) {
+      const data = require('./chatImage.cjs').validateImage(image);
+      args.push('--input-format', 'stream-json');
+      prompt = JSON.stringify({type:'user',message:{role:'user',content:[
+        {type:'image',source:{type:'base64',media_type:'image/jpeg',data}}, {type:'text',text:prompt}
+      ]}}) + '\n';
+    }
     signal?.throwIfAborted();
     // Use the person's signed-in Claude Code account. Do not inherit API billing overrides.
     const cliEnv = {...env, PATH: [path.dirname(bin), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':')};
@@ -100,7 +108,8 @@ function createClaude({spawnImpl = spawn, execFileImpl = execFile, home = os.hom
         if (!out.trim()) reject(Error(friendlyError(err || `종료 코드 ${code}`)));
         else resolve(out);
       });
-      child.stdin.end(transcript(history));
+      child.stdin.on('error', () => reject(Error('Claude에 메시지를 전달하지 못했어요.')));
+      child.stdin.end(prompt);
     });
     let data;
     try { data = JSON.parse(output); } catch { throw Error('Claude 응답 형식을 읽지 못했어요.'); }

@@ -114,3 +114,20 @@ test('Daru changes daily times, routines and memory, and opens screens, all or n
     assert.deepEqual(reply.changes, ['점심 식사 · 12:30–13:30']);
   } finally { reset(); }
 });
+
+test('image suggestions wait for review and cannot change profile or trigger lookups', async () => {
+  try {
+    const image = 'data:image/jpeg;base64,/9j/AA==';
+    const ask = () => runAgent('일정 추가', [], claude, [], 'Claude',emptyProfile(),undefined,undefined,image);
+    withModel(() => JSON.stringify({message:'회의',remember:'항상 점심에 회의',app:[{op:'open',target:'stats'}],
+      actions:[{op:'create',fields:{title:'점심 회의',date:now,time:'12:00',kind:'task'}}]}));
+    const result = await ask();
+    assert.equal(result.review?.[0]?.item.title,'점심 회의');
+    assert.equal(result.next,undefined);
+    assert.equal(result.app,undefined);
+    assert.equal(result.remember,undefined);
+    const seen = withModel(() => JSON.stringify({lookup:[{text:'면접'}]}));
+    assert.equal((await ask()).error,true);
+    assert.equal(seen.length,1);
+  } finally { reset(); }
+});

@@ -6,6 +6,25 @@
 import AVFoundation
 import Foundation
 import Speech
+import Vision
+
+// Handle still images before initializing any audio or requesting microphone access.
+if CommandLine.arguments.dropFirst().first == "--read-image" {
+  let data = FileHandle.standardInput.readDataToEndOfFile()
+  let request = VNRecognizeTextRequest()
+  request.recognitionLevel = .accurate
+  if #available(macOS 13, *) {
+    request.revision = VNRecognizeTextRequestRevision3
+    request.recognitionLanguages = ["ko-KR", "en-US"]
+  }
+  do {
+    try VNImageRequestHandler(data: data, options: [:]).perform([request])
+    for line in request.results ?? [] {
+      if let text = line.topCandidates(1).first?.string { print(text) }
+    }
+    exit(0)
+  } catch { exit(1) }
+}
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let out = DispatchQueue(label: "daru.dictation.out")

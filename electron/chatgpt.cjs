@@ -169,15 +169,24 @@ function createChatGPT(app, shell, safeStorage, request = fetch) {
       .map(model => ({ id: model.slug, name: model.display_name }));
     return catalog;
   }
-  async function ask(history, model, instructions = 'Reply in Korean.', signal) {
+  async function ask(history, model, instructions = 'Reply in Korean.', signal, image) {
     if (typeof model !== 'string' || !catalog.some(entry => entry.id === model)
       || !Array.isArray(history) || history.length<1 || history.length>21 || history.some(entry =>
         !['user','assistant'].includes(entry?.role) || typeof entry.content !== 'string' || entry.content.length>30000)) throw Error('모델 또는 메시지를 확인해 주세요.');
+    let input = history;
+    if (image) {
+      require('./chatImage.cjs').validateImage(image);
+      const last = history.at(-1);
+      if (last.role !== 'user') throw Error('이미지를 보낼 메시지가 없어요.');
+      input = [...history.slice(0,-1), {role:'user', content:[
+        {type:'input_text', text:last.content}, {type:'input_image', image_url:image, detail:'auto'}
+      ]}];
+    }
     const access = await accessToken();
     const response = await request(resource + '/responses', {
       method: 'POST', redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000),
       headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, store: false, stream: true, input: history,
+      body: JSON.stringify({ model, store: false, stream: true, input,
         instructions }),
     });
     if (!response.ok || !response.body) throw Error('ChatGPT 요청 실패 (' + response.status + '). 모델과 구독 권한을 확인해 주세요.');

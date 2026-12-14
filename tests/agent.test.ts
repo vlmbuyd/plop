@@ -85,7 +85,7 @@ test('Claude Code runner: transcript, errors, and a JSON result', async () => {
     calls.push(args);
     const child = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(), stderr: new EventEmitter(), kill() {},
-      stdin: {end(text: string) {
+      stdin: {on() {}, end(text: string) {
         stdin = text;
         setImmediate(() => { child.stdout.emit('data', JSON.stringify({result: '{"message":"좋아요","actions":[]}'})); child.emit('close', 0); });
       }},
@@ -106,6 +106,9 @@ test('Claude Code runner: transcript, errors, and a JSON result', async () => {
   const reply = await claude.ask([{role: 'user', content: '오늘 브리핑'}], 'sonnet', 'RULES');
   assert.equal(reply, '{"message":"좋아요","actions":[]}');
   assert.equal(stdin, '지금 요청:\n오늘 브리핑');
+  await claude.ask([{role:'user',content:'사진'}], 'sonnet', 'RULES', undefined, 'data:image/jpeg;base64,/9j/AA==');
+  assert.equal(JSON.parse(stdin).message.content[0].source.data, '/9j/AA==');
+  assert.ok(calls[1].includes('stream-json'));
   assert.ok(calls[0].includes('--no-session-persistence') && calls[0].includes('RULES'));
   assert.deepEqual(JSON.parse(calls[0][calls[0].indexOf('--settings') + 1]), {forceLoginMethod: 'claudeai'});
   await assert.rejects(claude.ask([{role: 'user', content: 'x'}], 'gpt-5', 'RULES'), /모델/);

@@ -264,19 +264,22 @@ function apply(items: Item[], drafts: Draft[]): Pick<AgentReply, 'next' | 'undo'
   }
 }
 
-export async function runAgent(input: string, items: Item[], choice: Choice, history: ChatEntry[], label = '', profile?: Profile, contextDate?: string, signal?: AbortSignal): Promise<AgentReply> {
+export async function runAgent(input: string, items: Item[], choice: Choice, history: ChatEntry[], label = '', profile?: Profile, contextDate?: string, signal?: AbortSignal, image?: string): Promise<AgentReply> {
   const now = today();
   signal?.throwIfAborted();
-  const preference = guidanceRequest(input, profile?.replyGuidance);
+  if (image && (!window.daru || !['chatgpt','claude'].includes(choice.provider))) {
+    return {error:true, text:'사진을 해석하려면 ChatGPT나 Claude를 선택해 주세요.'};
+  }
+  const preference = !image && guidanceRequest(input, profile?.replyGuidance);
   if (preference) return {...preference, by: '플롭', localOnly: true};
-  const sleep = sleepReply(input, items, history, now);
+  const sleep = !image && sleepReply(input, items, history, now);
   if (sleep) return sleep;
   const reviewDelete = (review: Draft[]): AgentReply => review.some(d => d.remove && isDaily(d.item))
     ? {text: '매일 반복하는 일정은 시간표에서 선택한 날만 삭제할 수 있어요.', by: '플롭'}
     : {text: '삭제할 일정과 날짜를 확인해 주세요.', by: '플롭', review};
   const desktop = window.daru;
   if (choice.provider !== 'local' && (desktop || choice.provider === 'cloud')) {
-    const ask = (messages: {role:'user'|'assistant';content:string}[], requestId: string) => choice.provider === 'cloud' ? askCloud(messages,signal) : desktop!.askAgent(choice.provider as 'chatgpt'|'claude',messages,choice.model,requestId);
+    const ask = (messages: {role:'user'|'assistant';content:string}[], requestId: string) => choice.provider === 'cloud' ? askCloud(messages,signal) : desktop!.askAgent(choice.provider as 'chatgpt'|'claude',messages,choice.model,requestId,image);
     const {text, shared: sent, allowed, stamp, labels} = payloadFor(input, items, now, profile, contextDate);
     const shared = [...sent];
     const past = history.filter(e => !e.error && !e.proactive && !e.localOnly).slice(-8).map(e => ({
@@ -294,6 +297,7 @@ export async function runAgent(input: string, items: Item[], choice: Choice, his
       for (let round = 1; ; round++) {
         const queries = replyObject(reply)?.lookup;
         if (!Array.isArray(queries) || !queries.length) break;
+        if (image) return {text:'이미지와 함께 확인할 일정의 제목이나 날짜를 적어 주세요.', by:label, error:true};
         if (round > MAX_ROUNDS) return {text: '기록을 여러 번 찾아봤지만 답을 정리하지 못했어요. 기간이나 제목을 조금 더 알려 주세요.', by: label, error: true};
         const results = queries.slice(0, MAX_LOOKUPS).map(q => lookup(items, q, labels));
         for (const r of results) for (const x of r.records) if (!shared.some(y => y.id === x.id)) shared.push(x);
@@ -310,6 +314,11 @@ export async function runAgent(input: string, items: Item[], choice: Choice, his
         requestId = crypto.randomUUID();
         reply = await ask(messages, requestId);
         signal?.throwIfAborted();
+      }
+      if (image) {
+        const result = readSuggestion(reply, shared, items, label + ' (이미지)', allowed);
+        if (result.drafts?.length) return {by:label, text:'이미지에서 읽은 일정과 시간을 확인해 주세요.', review:result.drafts};
+        return {by:label, text:result.text || '이미지에서 일정을 찾지 못했어요.'};
       }
       const current = modelCategories(inputCategoryLabels());
       for (const [name, key] of allowed) if (current.get(name) !== key) allowed.delete(name);

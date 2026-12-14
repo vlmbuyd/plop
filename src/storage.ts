@@ -33,7 +33,8 @@ declare global {
       listModels: () => Promise<{id: string; name: string}[]>;
       claudeStatus: (refresh?: boolean) => Promise<ClaudeStatus>;
       askRecap?: (provider:'claude'|'chatgpt',id:string,payload:string,requestId:string) => Promise<string>;
-      askAgent: (provider: 'chatgpt' | 'claude', history: ChatMessage[], id: string, requestId?: string) => Promise<string>;
+      readImage?: (image: string) => Promise<string>;
+      askAgent: (provider: 'chatgpt' | 'claude', history: ChatMessage[], id: string, requestId?: string, image?: string) => Promise<string>;
       cancelAgent?: (requestId: string) => Promise<void>;
       setShortcutCapture?: (active: boolean) => Promise<void>;
       onShortcutCaptured?: (fn: (accelerator: string) => void) => () => void;
