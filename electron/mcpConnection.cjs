@@ -13,27 +13,67 @@ async function connectionInfo({dataDir,bundle,command,entry}) {
     '  binary=$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$plist" 2>/dev/null || true)',
     '  case "$binary" in ""|*/*) continue;; esac',
     '  [ -x "$app/Contents/MacOS/$binary" ] || continue',
-    '  exec "$app/Contents/MacOS/$binary" "$app/Contents/Resources/app.asar/electron/mcp.cjs"',
+    '  exec "$app/Contents/MacOS/$binary" "$app/Contents/Resources/app.asar/electron/mcp.cjs" "$@"',
     'done','echo "plop 앱을 찾지 못했어요. 앱을 설치한 뒤 연결 설정을 다시 열어 주세요." >&2','exit 1',''].join('\n');
   await fs.mkdir(dir,{recursive:true});
-  await fs.writeFile(launcher+'.tmp',script,{mode:0o700});await fs.rename(launcher+'.tmp',launcher);
+  const tmp = launcher + '.' + require('node:crypto').randomUUID();
+  await fs.writeFile(tmp,script,{mode:0o700,flag:'wx'});
+  await fs.rename(tmp,launcher);
   return {command:'/bin/sh',args:[launcher],env:{},packaged:true};
 }
-async function connectClaude(file,info) {
-  let original;
-  try { original=await fs.readFile(file,'utf8'); } catch(e) {if(e.code!=='ENOENT')throw e;}
-  const config=original ? JSON.parse(original) : {};
-  if (!config || typeof config !== 'object' || Array.isArray(config)) throw Error('Claude 설정 형식을 확인해 주세요. 기존 설정은 바꾸지 않았어요.');
-  const servers=config.mcpServers || {};
-  const owned=value=>value && (value.args?.some(x=>typeof x==='string' && /(?:plop-mcp\.sh|[/\\]mcp\.cjs)$/.test(x))) && (value.command==='/bin/sh'||/[/\\](Daru|plop)\.app[/\\]/.test(value.command||''));
-  const key=owned(servers.daru)&&!servers.plop?'daru':'plop';
-  if(servers[key]&&!owned(servers[key]))throw Error('같은 이름의 다른 연결이 있어요. 연결 설정을 복사해서 직접 확인해 주세요.');
-  config.mcpServers={...servers,[key]:{command:info.command,args:info.args,env:info.env}};
-  await fs.mkdir(path.dirname(file),{recursive:true});
-  let current;try{current=await fs.readFile(file,'utf8');}catch(e){if(e.code!=='ENOENT')throw e;}
-  if(current!==original)throw Error('Claude 설정이 바뀌었어요. 다시 연결해 주세요.');
-  await fs.writeFile(file+'.plop-tmp',JSON.stringify(config,null,2)+'\n',{mode:0o600});
-  await fs.rename(file+'.plop-tmp',file);
-  return {ok:true,message:'연결 설정을 저장했어요. Claude를 다시 열면 플롭 도구를 사용할 수 있어요.'};
+const locations = {
+  desktop: ['appData','Claude','claude_desktop_config.json'],
+  cursor: ['home','.cursor','mcp.json'],
+  gemini: ['home','.gemini','settings.json'],
+  vscode: ['appData','Code','User','mcp.json'],
+};
+function configPath(app, client) {
+  if (!Object.hasOwn(locations,client)) throw Error('지원하지 않는 앱이에요.');
+  const [root,...parts] = locations[client];
+  return path.join(app.getPath(root), ...parts);
 }
-module.exports={connectionInfo,connectClaude};
+const object = v => v && typeof v === 'object' && !Array.isArray(v);
+async function read(file) {
+  try { return await fs.readFile(file,'utf8'); }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
+function owns(server,info) {
+  if (!Array.isArray(server?.args)) return false;
+  if (server.command === info.command && server.args[0] === info.args[0]) return true;
+  return /^\/Applications\/(Daru|plop)\.app\/Contents\/MacOS\/(Daru|plop)$/.test(server.command)
+    && server.args[0] === path.join(path.dirname(server.command),'../Resources/app.asar/electron/mcp.cjs');
+}
+async function configure(file, client, info, action) {
+  const original = await read(file);
+  const config = original === undefined ? {} : JSON.parse(original);
+  const field = client === 'vscode' ? 'servers' : 'mcpServers';
+  if (!object(config) || (field in config && !object(config[field]))) throw Error('설정 형식이 달라요.');
+  const servers = config[field] ?? {};
+  const legacy = owns(servers.daru,info);
+  if ('plop' in servers && (!owns(servers.plop,info) || legacy)) throw Error('같은 이름의 연결이 있어요.');
+  const key = legacy ? 'daru' : 'plop';
+  const old = servers[key];
+  if (action === 'status') return {ok:true, mode: !old ? 'off' : old.args.includes('--read-only') ? 'read' : 'edit'};
+  if (action === 'remove') {
+    if (!old) return {ok:true,mode:'off',message:'등록된 연결이 없어요.'};
+    delete servers[key];
+  } else if (action === 'read' || action === 'edit') {
+    servers[key] = {...old, ...(client === 'vscode' ? {type:'stdio'} : {}),
+      command:info.command, args:action === 'read' ? [info.args[0],'--read-only'] : [info.args[0]], env:info.env};
+  } else throw Error('지원하지 않는 요청이에요.');
+  config[field] = servers;
+  await fs.mkdir(path.dirname(file),{recursive:true});
+  const temp = file + '.' + require('node:crypto').randomUUID();
+  try {
+    await fs.writeFile(temp, JSON.stringify(config,null,2)+'\n',{mode:0o600,flag:'wx'});
+    if (await read(file) !== original || (original !== undefined && !(await fs.lstat(file)).isFile())) {
+      throw Error('설정 파일이 바뀌었어요.');
+    }
+    await fs.rename(temp,file);
+  } finally { await fs.unlink(temp).catch(()=>{}); }
+  return {ok:true,mode:action==='remove'?'off':action,message:action==='remove'
+    ? '등록을 해제했어요. 실행 중인 AI 앱을 종료하면 연결이 끊겨요.'
+    : '설정을 저장했어요. AI 앱을 다시 열어 plop 도구를 확인하세요.'};
+}
+const connectClaude = (file,info) => configure(file,'desktop',info,'edit');
+module.exports={connectionInfo,connectClaude,configPath,configure};

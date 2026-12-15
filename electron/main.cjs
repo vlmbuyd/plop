@@ -153,13 +153,26 @@ else app.whenReady().then(async () => {
     dataDir:app.getPath('userData'),bundle:app.isPackaged ? path.resolve(process.execPath,'../../..') : undefined,
     command:process.execPath,entry:path.join(__dirname,'mcp.cjs')});
   ipcMain.handle('mcp:info', e => {trusted(e);return mcpInfo();});
-  ipcMain.handle('mcp:check', async e => {trusted(e);return require('./mcpHealth.cjs').checkMcp(await mcpInfo());});
-  ipcMain.handle('mcp:connect-claude', async e => {
+  const mcpLaunch = async readOnly => {
+    const info = await mcpInfo();
+    return readOnly ? {...info,args:[...info.args,'--read-only']} : info;
+  };
+  ipcMain.handle('mcp:check', async (e,readOnly) => {
     trusted(e);
-    if(!app.isPackaged)throw Error('설치한 plop 앱에서 연결해 주세요.');
-    const info=await mcpInfo(),health=await require('./mcpHealth.cjs').checkMcp(info);
-    if(!health.ok)return health;
-    return require('./mcpConnection.cjs').connectClaude(path.join(app.getPath('appData'),'Claude','claude_desktop_config.json'),info);
+    return require('./mcpHealth.cjs').checkMcp(await mcpLaunch(readOnly));
+  });
+  ipcMain.handle('mcp:configure', async (e,client,action) => {
+    trusted(e);
+    if (!app.isPackaged) throw Error('설치한 plop 앱에서 연결해 주세요.');
+    const {configPath,configure} = require('./mcpConnection.cjs');
+    const file = configPath(app,client);
+    const info = await mcpLaunch(action === 'read');
+    if (action === 'read' || action === 'edit') {
+      const health = await require('./mcpHealth.cjs').checkMcp(info);
+      if (!health.ok) return health;
+    }
+    try { return await configure(file, client, info, action); }
+    catch { return {ok:false,message:'기존 설정을 유지했어요. 파일 형식과 같은 이름의 연결을 확인한 뒤 직접 등록해 주세요.'}; }
   });
 
   // Models: ChatGPT through its own sign-in, Claude through the local Claude Code CLI.

@@ -71,7 +71,7 @@ test('services expand independently, only explicit actions read and save selecte
   assert.equal(instructions, 0);
   fireEvent.click(ui.getByText('다른 캘린더'));
   await ui.findByLabelText('캘린더 연결 주소');
-  fireEvent.click(ui.getByText('Claude와 다른 앱'));
+  fireEvent.click(ui.getByText('다른 AI 연결 · MCP'));
   await waitFor(() => assert.equal(instructions, 1));
 });
 

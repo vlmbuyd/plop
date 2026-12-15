@@ -19,3 +19,36 @@ test('bundle name migration happens after exit and never replaces another instal
  await rm(dest,{recursive:true});await run('/bin/sh',['-c',RENAME_BUNDLE,'test','999999',app]);assert.ok(await readFile(join(dest,'Contents/Info.plist'),'utf8'));
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('AI registrations use the right file and key, preserve other servers and refuse collisions',async t=>{
+  const {configure,configPath}=require('../electron/mcpConnection.cjs');
+  const root=await mkdtemp(join(tmpdir(),'plop-clients-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const app={getPath:(key:string)=>join(root,key)};
+  const info=await connectionInfo({dataDir:root,bundle:'/Applications/plop.app'});
+  assert.throws(()=>configPath(app,'../custom'));
+  for(const client of ['desktop','cursor','gemini','vscode']){
+    const file=configPath(app,client);
+    const field=client==='vscode'?'servers':'mcpServers';
+    const original={theme:'night',[field]:{custom:{command:'other'}}};
+    await mkdir(join(file,'..'),{recursive:true});
+    await writeFile(file,JSON.stringify(original));
+    const act=(action:string)=>configure(file,client,info,action);
+    const read=async()=>JSON.parse(await readFile(file,'utf8'));
+    assert.equal((await act('status')).mode,'off');
+    await act('read');
+    const server=(await read())[field].plop;
+    assert.deepEqual(server.args,[...info.args,'--read-only']);
+    if(client==='vscode')assert.equal(server.type,'stdio');
+    assert.equal((await act('status')).mode,'read');
+    await act('edit');
+    assert.equal((await act('status')).mode,'edit');
+    await act('remove');
+    assert.deepEqual(await read(),original);
+    const collision={[field]:{plop:{command:'another'}}};
+    await writeFile(file,JSON.stringify(collision));
+    await assert.rejects(act('remove'));
+    await assert.rejects(act('read'));
+    assert.deepEqual(await read(),collision);
+  }
+});

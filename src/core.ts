@@ -17,7 +17,7 @@ export {AGENT_RULES, CATEGORY_NAMES, organize, plan, urgency, urgencyLabel} from
 export {addMemory, retireMemories, cleanProfile, dueSlot, emptyProfile, profileForAgent, routineNotice} from './profile';
 import {organize, plan, urgency, urgencyLabel} from './rules';
 
-const SOURCE = 'Claude (MCP)';
+const SOURCE = 'plop (MCP)';
 const MAX_LINES = 20;
 
 export type Outcome = {saved: boolean; next?: Item[]; message: string; items: object[]};

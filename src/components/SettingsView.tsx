@@ -1,6 +1,6 @@
 import {PersonaEditor} from './PlopWelcome';
 import {usePersona, savePersona} from '../persona';
-import {copyText} from '../clipboard';
+import {McpField} from './McpField';
 import React, {useEffect, useRef, useState} from 'react';
 import {Select} from './Select';
 import {today, type CategoryColors, type CategoryIcons, type CategoryLabels, type Item} from '../domain';
@@ -20,7 +20,7 @@ import {MorningSettings} from './RoutinesView';
 import {loadDictationPrefs, saveDictationPrefs} from '../useDictation';
 import {playDone} from '../sound';
 import {rememberUndo} from '../undo';
-import type {ClaudeStatus, McpInfo, ModelStatus, Reminders, UpdateStatus} from '../storage';
+import type {ClaudeStatus, ModelStatus, Reminders, UpdateStatus} from '../storage';
 
 type ModelProps = {
   status?: ModelStatus;
@@ -174,38 +174,6 @@ function ConnectionService({title, description, icon, children}: {
     </summary>
     {visited && children}
   </details>;
-}
-
-/** Shows how to register the local MCP server with Claude Desktop and Claude Code. */
-function McpField() {
-  const desktop=window.daru;
-  const [info,setInfo]=useState<McpInfo>();
-  const [client,setClient]=useState('desktop');
-  const [copied,setCopied]=useState(false);
-  const [check,setCheck]=useState('');
-  useEffect(()=>{void desktop?.mcpInfo?.().then(setInfo).catch(()=>setCheck('연결 정보를 가져오지 못했어요.'));},[]);
-  if(!desktop)return <p className="muted">Mac 앱에서 연결 설정을 복사할 수 있어요.</p>;
-  if(!info)return <p className="muted">{check||'연결 정보를 확인하고 있어요.'}</p>;
-  const quote=(v:string)=>"'"+v.replaceAll("'","'\\''")+"'";
-  const config=JSON.stringify({mcpServers:{plop:{command:info.command,args:info.args,env:info.env}}},null,2);
-  const command=`claude mcp add --transport stdio --scope user ${Object.entries(info.env).map(([k,v])=>`--env ${k}=${quote(v)}`).join(' ')} plop -- ${[info.command,...info.args].map(quote).join(' ')}`;
-  const codex=`codex mcp add plop ${Object.entries(info.env).map(([k,v])=>`--env ${k}=${quote(v)}`).join(' ')} -- ${[info.command,...info.args].map(quote).join(' ')}`;
-  const value=client==='code'?command:client==='codex'?codex:config;
-  return <div className="mcp">
-    <p>다른 AI에서도 플롭의 일정을 읽고 추가·수정·완료할 수 있어요. 같은 기록을 사용해서 변경은 플롭에도 반영돼요.</p>
-    <Select aria-label="연결할 AI" value={client} onChange={e=>{setClient(e.target.value);setCopied(false);}}>
-      <option value="desktop">Claude Desktop</option><option value="code">Claude Code</option><option value="codex">Codex</option><option value="other">피클 등 로컬 MCP 앱</option><option value="remote">ChatGPT 등 웹 연결</option>
-    </Select>
-    <p className="muted">{client==='remote'?'웹 AI는 로그인으로 보호된 원격 MCP 주소가 필요해요. 현재는 Mac 안의 로컬 연결을 지원하며, 웹 연결은 아직 준비 중이에요.':client==='codex'?'명령을 터미널에서 실행하고 Codex의 MCP 설정에서 plop을 확인하세요.':client==='code'?'명령을 터미널에서 실행한 뒤 Claude Code의 /mcp에서 플롭을 확인하세요.':client==='desktop'?'Claude Desktop의 설정 → 개발자 → 설정 편집에서 mcpServers 아래에 plop 항목을 추가하세요.':'해당 앱이 로컬 MCP(stdio)를 지원하면 아래 command·args·env를 등록하세요. 웹 URL만 받는 앱에는 이 설정을 쓸 수 없어요.'}</p>
-    {!info.packaged&&<p className="muted">개발 실행본의 경로예요. 설치한 앱에서 다시 복사하세요.</p>}
-    {client!=='remote'&&<><details><summary>연결 설정 보기</summary><pre className="code">{value}</pre></details>
-    <div className="row">{client==='desktop'&&info.packaged&&desktop.connectClaudeMcp&&<button type="button" className="primary small" disabled={check==='연결 중…'} onClick={()=>{setCheck('연결 중…');void desktop.connectClaudeMcp!().then(r=>setCheck(r.message)).catch(()=>setCheck('연결하지 못했어요. 아래 설정을 복사해 직접 등록할 수 있어요.'));}}>Claude Desktop에 연결</button>}<button type="button" className="ghost small" onClick={()=>void copyText(value).then(()=>setCopied(true)).catch(()=>setCheck('복사하지 못했어요.'))}>{copied?'복사했어요':['code','codex'].includes(client)?'명령 복사':'설정 복사'}</button>
-      {desktop.checkMcp&&<button type="button" className="ghost small" disabled={check==='확인 중…'} onClick={()=>{setCheck('확인 중…');void desktop.checkMcp!().then(r=>setCheck(r.ok?`로컬 서버 준비 완료 · 도구 ${r.tools}개. 연결한 AI에서도 도구 목록을 확인하세요.`:r.message)).catch(()=>setCheck('서버를 확인하지 못했어요.'));}}>연결 준비 확인</button>}
-    </div>
-    </>}
-    {check&&<p role="status">{check}</p>}
-    <p className="muted small-note">연결한 AI가 요청한 기록을 읽을 수 있어요. 플롭은 외부 공개 주소를 만들지 않으며, 각 AI의 변경 승인 설정을 따릅니다.</p>
-  </div>;
 }
 
 function DefaultModel() {
@@ -427,9 +395,8 @@ export function SettingsView({items, onSave, ready, location, palette, categoryL
           <ConnectionService title="다른 캘린더" icon="refresh" description="캘린더 서비스에서 받은 주소로 일정을 가져와요.">
             <RemoteCalendar items={items} onSave={onSave} />
           </ConnectionService>
-          <ConnectionService title="Claude와 다른 앱" icon="chat" description="다른 앱에서 플롭 일정을 확인하고 관리해요.">
+          <ConnectionService title="다른 AI 연결 · MCP" icon="chat" description="다른 앱에서 플롭 일정을 확인하고 관리해요.">
             <section aria-label="다른 앱에서 플롭 일정 관리하기">
-              <p className="muted">연결한 앱은 플롭에 일정을 추가하거나 수정할 수 있고, 요청한 일정 정보를 받아요.</p>
               <McpField />
             </section>
           </ConnectionService>

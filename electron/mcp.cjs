@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local MCP server (stdio) for Claude Desktop and Claude Code.
+// Local MCP server (stdio) for local AI clients.
 // It reads and writes the same records.json as the Mac app, through the same
 // rules (src/core.ts) and the same locked, conflict-checked store.
 // Nothing is sent anywhere: the server only talks to the client that started it.
@@ -11,7 +11,9 @@ const {Store} = require('./storage.cjs');
 
 const {dataDirectory, recoverRenamedRecords} = require('./dataDirectory.cjs');
 const DATA_DIR = dataDirectory(path.join(os.homedir(), 'Library', 'Application Support'), process.env.DARU_DATA_DIR);
-const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const readOnly = process.argv.slice(2).includes('--read-only');
+const canCall = name => !readOnly || name === 'daru_list' || name === 'daru_brief';
+const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const store = new Store(DATA_DIR);
 const core = import('./core.mjs').then(async c => {
   if (!process.env.DARU_DATA_DIR) await recoverRenamedRecords(DATA_DIR, c.validate).catch(error => console.error('Record recovery:', error.message));
@@ -61,7 +63,7 @@ const tools = categoryNames => [
   },
   {
     name: 'daru_brief',
-    description: '사용자에 대한 메모리(about_me)와 켜 둔 루틴, 오늘 계획, 지금 하는 일과 다음 일, 우선순위 순으로 정렬한 미완료(지난 날짜에 못 끝낸) 할 일, 오늘 메모, 7일 안의 일정을 돌려줍니다. 브리핑이나 하루 계획을 세울 때 먼저 호출하세요.',
+    description: readOnly ? '개인 기억을 제외하고 하루 일정과 미완료 할 일을 요약합니다.' : '사용자에 대한 메모리(about_me)와 켜 둔 루틴, 오늘 계획, 지금 하는 일과 다음 일, 우선순위 순으로 정렬한 미완료(지난 날짜에 못 끝낸) 할 일, 오늘 메모, 7일 안의 일정을 돌려줍니다. 브리핑이나 하루 계획을 세울 때 먼저 호출하세요.',
     inputSchema: {type: 'object', additionalProperties: false, properties: {date}},
     annotations: {readOnlyHint: true},
   },
@@ -112,6 +114,7 @@ async function callTool(name, args = {}) {
     case 'daru_brief': {
       const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date()).map(p => [p.type, p.value]));
       const items = await store.read();
+      if (readOnly) return text(c.briefing(items, args.date, args.date ? -1 : Number(parts.hour) * 60 + Number(parts.minute)));
       const profile = c.retireMemories(c.cleanProfile(await readProfile()),items);
       return text({...c.profileForAgent(profile), ...c.briefing(items, args.date, args.date ? -1 : Number(parts.hour) * 60 + Number(parts.minute))});
     }
@@ -143,13 +146,14 @@ async function handle(msg) {
       return {
         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
         capabilities: {tools: {}},
-        serverInfo: {name: 'daru', version: require('../package.json').version},
-        instructions: '플롭 일정 도구입니다. 저장 전 확인이 필요하다는 결과가 오면 사용자에게 보여 주고 답을 받은 뒤 다시 호출하세요. 브리핑이나 계획은 daru_brief로 시작하세요. 다음 규칙은 플롭 앱 안의 에이전트와 같아요: ' + c.AGENT_RULES.replace(/Reply ONLY with JSON[^.]*\./, '').replace(/Actions are applied immediately and the user can undo them, so /, ''),
+        serverInfo: {name: 'plop', version: require('../package.json').version},
+        instructions: readOnly ? '플롭 읽기 전용입니다. daru_list로 일정을 조회하고 daru_brief로 브리핑하세요. 일정과 기억을 변경할 수 없습니다.' : '플롭 일정 도구입니다. 저장 전 확인이 필요하다는 결과가 오면 사용자에게 보여 주고 답을 받은 뒤 다시 호출하세요. 브리핑이나 계획은 daru_brief로 시작하세요. 다음 규칙은 플롭 앱 안의 에이전트와 같아요: ' + c.AGENT_RULES.replace(/Reply ONLY with JSON[^.]*\./, '').replace(/Actions are applied immediately and the user can undo them, so /, ''),
       };
     }
     case 'ping': return {};
-    case 'tools/list': return {tools: tools((await core).CATEGORY_NAMES)};
+    case 'tools/list': return {tools: tools((await core).CATEGORY_NAMES).filter(t => canCall(t.name))};
     case 'tools/call': {
+      if (!canCall(params?.name)) return text('읽기 전용 연결에서는 일정을 조회하고 브리핑만 받을 수 있어요.', true);
       const result = await callTool(params?.name, params?.arguments);
       if (!result) throw Object.assign(Error(`알 수 없는 도구: ${params?.name}`), {code: -32602});
       return result;

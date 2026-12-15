@@ -109,3 +109,25 @@ test('MCP server speaks JSON-RPC over stdio and saves through the shared store',
     await rm(dir, {recursive: true, force: true});
   }
 });
+
+test('read-only MCP lists and runs just the two reading tools and rejects direct writes',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'plop-read-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const store=new Store(dir);
+  await store.update(()=>[{...blank(today()),title:'예시 일정'}]);
+  const child=spawn(process.execPath,['electron/mcp.cjs','--read-only'],{env:{...process.env,DARU_DATA_DIR:dir}});
+  let output='';
+  child.stdout.on('data',chunk=>{output+=chunk;});
+  const exit=new Promise(resolve=>child.on('close',resolve));
+  const requests=[{method:'tools/list'},...['daru_list','daru_brief','daru_add','daru_update','daru_organize','daru_complete','daru_remember']
+    .map(name=>({method:'tools/call',params:{name,arguments:name==='daru_list'||name==='daru_brief'?{}:{text:'저장 금지'}}}))];
+  child.stdin.end(requests.map((r,id)=>JSON.stringify({jsonrpc:'2.0',id,...r})).join('\n')+'\n');
+  assert.equal(await exit,0);
+  const results=output.trim().split('\n').map(x=>JSON.parse(x)).sort((a,b)=>a.id-b.id).map(x=>x.result);
+  assert.equal(results.length,requests.length);
+  assert.deepEqual(results[0].tools.map((x:any)=>x.name),['daru_list','daru_brief']);
+  assert.match(results[1].content[0].text,/예시 일정/);
+  assert.doesNotMatch(results[2].content[0].text,/about_me/);
+  for(const result of results.slice(3))assert.match(result.content[0].text,/읽기 전용/);
+  assert.equal((await store.read()).length,1);
+});

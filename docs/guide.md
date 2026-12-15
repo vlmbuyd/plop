@@ -152,7 +152,15 @@ plop 탭에서는 왼쪽 시간표와 오른쪽 대화를 함께 봅니다. 시�
 
 ![plop과 시간표를 함께 보고 일정을 할 일로 옮긴 뒤 설정과 새 일정을 확인하는 화면](images/daru-workspace.gif)
 
-‘비서 설정 → 다른 AI에서 플롭 사용하기’에서 Claude Desktop 연결 버튼을 누르면 기존 연결 설정을 유지하면서 플롭을 등록합니다. Claude를 다시 열어 도구 목록을 확인하세요. Claude Code와 Codex는 연결 명령을 복사할 수 있고, 피클 등 다른 앱은 로컬 MCP(stdio) 지원 여부를 확인한 뒤 같은 설정을 등록합니다. ‘연결 준비 확인’은 이 Mac의 서버 응답을 검사합니다.
+Mac의 **설정 → 연결 → 다른 AI 연결 · MCP** 또는 비서 설정에서 연결할 앱을 선택하세요.
+
+1. Claude Desktop, Cursor, Gemini CLI, VS Code는 권한을 선택하고 연결 버튼을 누릅니다. VS Code는 기본 사용자 프로필에 등록합니다. 설정 파일에 주석이 있거나 같은 이름의 다른 서버가 있으면 자동 등록을 건너뜁니다.
+2. Claude Code와 Codex는 명령을 복사해 터미널에서 실행하세요. 그 밖의 로컬 MCP 앱은 설정을 복사해 기존 서버 목록에 plop 항목을 추가합니다.
+3. AI 앱을 다시 열고 “플롭에서 내일 일정을 찾아 줘”라고 물어보세요. ‘서버 확인’은 이 Mac에서 도구가 응답하는지 검사합니다. 각 AI에서 연결을 승인해야 할 수 있습니다.
+
+읽기 전용은 일정 조회와 브리핑 도구만 제공합니다. 편집을 허용하면 일정 추가·수정·완료, 분류 정리, 개인 기억 조회와 추가도 가능합니다. AI가 읽은 내용은 해당 서비스로 전송될 수 있습니다.
+
+자동 등록한 앱의 권한을 바꾸거나 연결을 해제하려면 같은 화면에서 해당 앱을 고르고 변경한 뒤 AI 앱을 완전히 종료하고 다시 여세요. 직접 등록한 서버는 해당 앱의 MCP 설정에서 수정하거나 삭제하세요.
 
 ChatGPT처럼 원격 서버 주소를 요구하는 웹 AI에는 로컬 설정을 붙여 넣을 수 없습니다. 로그인으로 보호된 원격 연결은 아직 준비 중입니다. [Claude의 로컬 연결 안내](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)와 [ChatGPT의 원격 MCP 안내](https://developers.openai.com/api/docs/guides/custom-mcp-server)를 참고하세요.
 
