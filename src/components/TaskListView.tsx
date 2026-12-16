@@ -4,6 +4,7 @@ import {isDaily, routineIcon} from '../daily';
 import {useImeEnter} from '../useImeEnter';
 import {Flags, toneStyle} from './cards';
 import {Icon} from './Icon';
+import {MotionTabs} from './MotionTabs';
 import {Accordion} from './Accordion';
 import {useTabScreenMotion} from '../useTabMotion';
 import {PlopRipple, usePlopRipple} from './PlopRipple';
@@ -19,6 +20,7 @@ const routine = (x: Item) => !!(x.routine || isDaily(x) || routineIcon(x));
 
 type Props = {
   scope?: ListScope;
+  onScope?: (scope:ListScope) => void;
   ready?: boolean;
   date: string; items: Item[]; palette: CategoryColors; labels: CategoryLabels;
   drag?: Drag;
@@ -26,7 +28,7 @@ type Props = {
   onDate: (date: string) => void; onOpen: (item: Item) => void; onToggle: (item: Item) => void;
   onCapture: (text: string, date: string) => Promise<string>;
 };
-export function TaskListView({scope='day',date,items,palette,labels,ready=true,drag,onMove,onDate,onOpen,onToggle,onCapture}: Props) {
+export function TaskListView({scope='day',onScope,date,items,palette,labels,ready=true,drag,onMove,onDate,onOpen,onToggle,onCapture}: Props) {
   const content = useRef<HTMLDivElement>(null);
   const [text,setText] = useState(''), [message,setMessage] = useState('');
   const [working,setWorking] = useState(false);
@@ -80,6 +82,8 @@ export function TaskListView({scope='day',date,items,palette,labels,ready=true,d
     </>;
   }
   return <section className={'task-page'+(scope==='week'?' is-week-board':'')} aria-label="할 일 목록">
+    {onScope && <MotionTabs className="list-scope" label="목록 기간" labels={['하루','주간']}
+      value={scope==='day'?0:1} onChange={i=>onScope(i===0?'day':'week')}/>}
     <div ref={content} className="task-list-scroll" data-list-scroll="" role="region" tabIndex={0} aria-label={scope==='day'?'하루 목록':'주간 보드'}>
       <div className="task-page-inner">
         {scope==='day'?<nav className="list-week" aria-label="목록 날짜 선택">{week.map(d=><button type="button" key={d} data-list-date={d} aria-pressed={d===date} aria-label={d+' 할 일'} className={d===today()?'is-today':''} onClick={()=>onDate(d)}>

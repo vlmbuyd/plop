@@ -52,7 +52,7 @@ test('app capture uses the selected date and stays shared across list and timeta
   await waitFor(()=>assert.equal(JSON.parse(localStorage.getItem('daru.preview.records.v1')!)[0].done,true));
   fireEvent.click(ui.getByRole('button',{name:'시간표'}));
   assert.equal(JSON.parse(localStorage.getItem('daru.preview.records.v1')!).length,1);
-  fireEvent.click(ui.getByRole('button',{name:'하루 목록'}));
+  fireEvent.click(ui.getByRole('button',{name:'목록'}));
   assert.ok(ui.getByText('완료한 일'));
  } finally {cleanup();}
 });
@@ -67,27 +67,35 @@ test('weekly board keeps all seven dates visible and edits the shared records',(
  cleanup();
 });
 
-test('one view control switches day, week and timetable while preserving the list draft and selected date',async()=>{
+test('list scope switches independently of the timetable while preserving the list draft and selected date',async()=>{
  localStorage.clear();localStorage.setItem('daru.preview.prefs.v1',JSON.stringify({taskLayout:'list',morning:{enabled:false}}));
  const {App}=await import('../src/App');
  const ui=render(React.createElement(App));
  try {
   const input=await ui.findByRole('textbox',{name:'목록에 할 일 던지기'}) as HTMLInputElement;
   const group=ui.getByRole('group',{name:'할 일 보기 방식'});
-  assert.equal(group.querySelectorAll('button').length,3);
+  assert.equal(group.querySelectorAll('button').length,2);
   assert.equal(ui.container.querySelector('.list-topbar'),null);
   assert.equal(ui.queryByRole('button',{name:'오늘 계획'}),null);
   fireEvent.change(input,{target:{value:'작성 중인 생각'}});
   const panel=ui.getByRole('region',{name:'하루 목록'});panel.scrollTop=300;
-  const dayTab=ui.getByRole('button',{name:'하루 목록'});dayTab.focus();
+  const dayTab=ui.getByRole('button',{name:'하루'});dayTab.focus();
   fireEvent.keyDown(dayTab,{key:'ArrowRight'});
-  const weekTab=ui.getByRole('button',{name:'주간 보드'});
+  const weekTab=ui.getByRole('button',{name:'주간'});
   assert.equal(document.activeElement,weekTab);assert.equal(weekTab.getAttribute('aria-pressed'),'true');
   assert.ok(ui.getByRole('region',{name:'주간 보드'}));assert.equal(panel.scrollTop,0);
   assert.equal(input.value,'작성 중인 생각');
   fireEvent.keyDown(weekTab,{key:'ArrowLeft'});assert.equal(document.activeElement,dayTab);
-  fireEvent.keyDown(dayTab,{key:'End'});assert.equal(ui.getByRole('button',{name:'시간표'}).getAttribute('aria-pressed'),'true');
   fireEvent.click(weekTab);
+  const list=ui.getByRole('button',{name:'목록'});
+  assert.equal(list.getAttribute('aria-pressed'),'true');
+  assert.ok(ui.getByRole('group',{name:'목록 기간'}).contains(weekTab));
+  fireEvent.keyDown(list,{key:'End'});
+  assert.equal(ui.getByRole('button',{name:'시간표'}).getAttribute('aria-pressed'),'true');
+  assert.equal(ui.queryByRole('group',{name:'목록 기간'}),null);
+  fireEvent.click(list);
+  assert.equal(ui.getByRole('button',{name:'주간'}).getAttribute('aria-pressed'),'true');
+  assert.ok(ui.getByRole('region',{name:'주간 보드'}));
   assert.equal(JSON.parse(localStorage.getItem('daru.preview.prefs.v1')!).listScope,'week');
  } finally {cleanup();}
 });

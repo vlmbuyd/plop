@@ -60,3 +60,16 @@
 .settings .setting-row p {word-break:keep-all;overflow-wrap:break-word}
 .settings .small-note {word-break:keep-all;overflow-wrap:break-word}
 @media(max-width:599px) {.reminder-controls{display:grid;grid-template-columns:minmax(0,1fr) auto}.reminder-controls>label:last-child{grid-column:1/-1}.reminder-test{align-items:flex-start;flex-direction:column}}
+
+/* Keep the list period within the list, outside its scrolling day or week. */
+.task-page .list-scope {
+  align-self:flex-start; margin:6px 16px 0; gap:4px; padding:0;
+  background:none; border:0; border-radius:0; box-shadow:none;
+}
+.list-scope button { min-width:56px; min-height:36px; padding:6px 12px; border-radius:8px; }
+.list-scope button[data-active=true] { color:var(--now); }
+.list-scope .motion-tab-indicator {
+  background:linear-gradient(var(--now),var(--now)) center bottom / 64% 2px no-repeat;
+  border:0; border-radius:0; box-shadow:none;
+}
+@media (pointer:coarse) { .list-scope button { min-height:44px; } }

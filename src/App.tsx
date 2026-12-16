@@ -87,7 +87,6 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const [location, setLocation] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const listLayout = prefs.taskLayout === 'list';
-  const calendarView = listLayout ? (prefs.listScope === 'week' ? 1 : 0) : 2;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => (window.innerWidth || 1200) < 1024);
@@ -900,8 +899,8 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
         <button type="button" className="icon-button" aria-label={`다음 ${listLayout ? (prefs.listScope === 'week' ? '주' : '날') : pageLabel}`} onClick={() => navigate(1)}><Icon name="right" /></button>
       </div>
       </div>
-      <MotionTabs className="calendar-layout" label="할 일 보기 방식" labels={['하루 목록','주간 보드','시간표']} value={calendarView}
-        onChange={i=>setPref(i===2?{taskLayout:'time'}:{taskLayout:'list',listScope:i===1?'week':'day'})}/>
+      <MotionTabs className="calendar-layout" label="할 일 보기 방식" labels={['목록','시간표']} value={listLayout ? 0 : 1}
+        onChange={i=>setPref({taskLayout:i===0?'list':'time'})}/>
       <div className="cal-tools">
         {!listLayout && isTimeline(mode) && (
           <div className="options-wrap">
@@ -965,7 +964,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
             <div className="swipe-hint swipe-prev" aria-hidden="true"><Icon name="left" size={16} /><span /></div>
             <div className="swipe-hint swipe-next" aria-hidden="true"><span /><Icon name="right" size={16} /></div>
             <div className="cal-pane" ref={paneRef} data-swipe-pane="">
-            {listLayout && <TaskListView scope={prefs.listScope} date={taskDate} items={calendarItems} palette={prefs.palette} labels={prefs.categoryLabels} ready={ready && !busy} drag={drag} onMove={moveList}
+            {listLayout && <TaskListView scope={prefs.listScope} onScope={listScope=>setPref({listScope})} date={taskDate} items={calendarItems} palette={prefs.palette} labels={prefs.categoryLabels} ready={ready && !busy} drag={drag} onMove={moveList}
               onDate={jumpTo} onOpen={x => openEditor(x)} onToggle={toggleDone}
               onCapture={async (text, date) => {
                 if (!date) return await addNotes('', [text.trim()]) ? '' : '저장하지 못했어요.';

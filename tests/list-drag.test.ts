@@ -24,13 +24,13 @@ test('list dragging commits once on drop, supports undo, date transfers, inbox a
  try{
   await waitFor(()=>assert.ok(row(a.id)));await new Promise(r=>setTimeout(r,40));
   assert.ok(ui.getByText('완료한 일'));assert.ok(ui.getByText('날짜 미정'));assert.ok(ui.getByText('지난 할 일'));
-  assert.equal(ui.getByRole('group',{name:'할 일 보기 방식'}).querySelectorAll('button').length,3);
+  assert.equal(ui.getByRole('group',{name:'할 일 보기 방식'}).querySelectorAll('button').length,2);
   rect(ui.container.querySelector('.task-list-scroll'),100,100,800,650);rect(ui.container.querySelector('.list-day-content'),100,200,800,500);rect(row(a.id),120,250,750,50);rect(row(b.id),120,310,750,50);
   begin(row(b.id));move(300,240);assert.equal(item(b.id).listOrder,undefined);drop(300,240);
   await waitFor(()=>assert.equal(item(b.id).listOrder,0));assert.equal(item(a.id).listOrder,1);assert.equal(item(a.id).time,'10:00');
   undo();await waitFor(()=>assert.equal(item(b.id).listOrder,undefined));
   begin(row(b.id));move(300,240);fireEvent.keyDown(globalThis.window,{key:'Escape'});drop(300,240);fireEvent.click(document.body);assert.equal(item(b.id).listOrder,undefined);
-  fireEvent.click(ui.getByRole('button',{name:'주간 보드'}));
+  fireEvent.click(ui.getByRole('button',{name:'주간'}));
   rect(ui.container.querySelector('.task-list-scroll'),100,100,800,650);
   const target=ui.container.querySelector(`[data-list-date="${nextDay}"]`);rect(target,600,200,200,300);
   begin(row(a.id));move(650,300);drop(650,300);await waitFor(()=>assert.equal(item(a.id).date,nextDay));assert.equal(item(a.id).time,'10:00');
