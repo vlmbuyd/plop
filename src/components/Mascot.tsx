@@ -74,7 +74,7 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <stop stopColor="#47484e"/><stop offset="1" stopColor="#121216"/>
         </linearGradient>
         {accessory==='cap' && <linearGradient id={id+'wool'} x1=".25" y1="0" x2=".55" y2="1">
-          <stop stopColor="#ff9976"/><stop offset=".48" stopColor="#df594a"/><stop offset="1" stopColor="#942f39"/>
+          <stop stopColor="#505052"/><stop offset=".48" stopColor="#272729"/><stop offset="1" stopColor="#101011"/>
         </linearGradient>}
         {fluffy && <filter id={id+'felt'} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
           <feTurbulence type="fractalNoise" baseFrequency=".83 1.12" numOctaves="3" seed="7" result="fibres"/>
@@ -110,9 +110,9 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <rect x="-3.5" y="-4" width="7" height="9" rx="3"/>
         </g>}
         {accessory==='cap' && <g transform={`translate(30 ${hatY}) rotate(-12)`}>
-          <path d="M-15 -1Q-2 -5 15 -1L14 3Q0 1 -14 3Z" fill="#792f32"/>
+          <path d="M-15 -1Q-2 -5 15 -1L14 3Q0 1 -14 3Z" fill="#171719"/>
           <path d="M-17 0C-25 -5 -15 -13 -3 -13C9 -14 22 -9 19 -3Q18 1 13 1Q0 -1 -17 0Z" fill={`url(#${id}wool)`}/>
-          <path d="M-2 -12q0 -3 -2 -3" fill="none" stroke="#b5433b" strokeWidth="3" strokeLinecap="round"/>
+          <path d="M-2 -12q0 -3 -2 -3" fill="none" stroke="#38383a" strokeWidth="3" strokeLinecap="round"/>
         </g>}
         {glasses && <g stroke="#282430" strokeWidth={size<36?2:1.65} strokeLinecap="round" fill="none">
           {eyes.map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} fill="#fff" fillOpacity=".06"/>)}
