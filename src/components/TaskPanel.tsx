@@ -291,7 +291,7 @@ export function TaskPanel(props: Props) {
           setReview(suggestReview(props.items, props.profile, now, nowMinutes(), lateShown));
           if (scroll.current) scroll.current.scrollTop = 0;
         }}><Icon name="spark" size={15} />빈 시간 찾기<span>{lateShown.length}개</span></button>}
-        {view === 'backlog' && shown.length > 0 && <p className="capture-help">날짜만 정하려면 달력을, 시간까지 정하려면 시간표를 이용하세요.</p>}
+        {view === 'backlog' && shown.length > 0 && <p className="capture-help">날짜에 놓으면 그날의 할 일로, 시간 칸에 놓으면 일정으로 추가돼요.</p>}
         {view === 'today' && !category && props.suggestion}
         {view === 'upcoming' ? <>
           {idea?.date && <section className="memo-idea">

@@ -532,7 +532,7 @@ export function Timeline(props: Props) {
             <button type="button" className="day-link" aria-current={d === now.date ? 'date' : undefined} onClick={() => props.onTaskDate(d)} aria-pressed={d === props.taskDate} aria-label={`${longDate(d)} 할 일 보기`}>
               <span>{weekdayName(d)}</span><strong>{Number(d.slice(8))}</strong>
             </button>
-            {dateDrop && <span className="date-prompt">날짜만</span>}
+            {dateDrop && <span className="date-prompt">할 일로 추가</span>}
             <span className="tl-task-count"  aria-label={`미완료 ${props.taskCounts.get(d) ?? 0}개`}>
               <Icon name="check" size={12} /><span>{Math.min(props.taskCounts.get(d) ?? 0, 99)}{(props.taskCounts.get(d) ?? 0) > 99 ? '+' : ''}</span>
             </span>

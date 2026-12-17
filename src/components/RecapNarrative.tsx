@@ -22,10 +22,15 @@ export function recapParagraphs(text: string) {
     if(!/[.!?]\s+/.test(p))return [p];
     const sentences=p.match(/[^.!?]+[.!?]+(?:[”’"']|$)?|[^.!?]+$/g) || [p];
     const groups:string[]=[];
-    const size=sentences.length<=3?1:2;
+    const size=2;
     for(let i=0;i<sentences.length;i+=size)groups.push(sentences.slice(i,i+size).join('').trim());
     return groups;
   });
+}
+export function repetitive(text:string) {
+  const clean=text.replace(/[‘’“”.,!?]/g,' ').replace(/\s+/g,' ').trim();
+  return /([가-힣A-Za-z]{2,}\s+[가-힣A-Za-z]{2,})\s+\1(?:\s|$)/.test(clean) ||
+    /(?:^|\s)([가-힣]{2,})\s+무렵(?:에는|에)?\s+\1(?:이|가|을|를|도|\s)/.test(clean);
 }
 export function readRecap(raw:string) {
   const clean=raw.replace(/^```(?:json)?\s*|\s*```$/g,'').trim();
@@ -35,7 +40,7 @@ export function readRecap(raw:string) {
     return text.trim().slice(0,2400);
   }catch{return clean.startsWith('{')?'':clean.slice(0,2400);}
 }
-const cacheKey='daru.recaps.v4';
+const cacheKey='daru.recaps.v5';
 function hash(s:string){let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return (n>>>0).toString(36);}
 export function RecapNarrative({items,dates,now,palette,labels,scope}:{items:Item[];dates:string[];now:string;palette:CategoryColors;labels:CategoryLabels;scope:Scope}) {
   const choice=useChoice();
@@ -53,7 +58,7 @@ export function RecapNarrative({items,dates,now,palette,labels,scope}:{items:Ite
       setState('기록의 흐름을 읽고 있어요…');
       const request=choice.provider==='cloud'?askCloud([{role:'user',content:payload}],controller.signal,'recap'):window.daru!.askRecap!(choice.provider as 'claude'|'chatgpt',choice.model,payload,requestId);
       void request.then(raw=>{
-        if(!alive)return;const text=readRecap(raw);if(!text||/\d+\s*(?:시간|분간|건|회|%|일간|개를|월\s*\d+일)/.test(text))throw Error('unusable');
+        if(!alive)return;const text=readRecap(raw);if(!text||repetitive(text)||/\d+\s*(?:시간|분간|건|회|%|일간|개를|월\s*\d+일)/.test(text))throw Error('unusable');
         setResult({key,text});setState('');
         try{const cache=JSON.parse(localStorage.getItem(cacheKey)||'{}');cache[key]=text;localStorage.setItem(cacheKey,JSON.stringify(Object.fromEntries(Object.entries(cache).slice(-12))));}catch{}
       }).catch(()=>{if(alive)setState('AI 회고를 불러오지 못해 기록 요약을 보여 드려요.');});

@@ -12,16 +12,24 @@ import {useImeEnter} from '../useImeEnter';
 export function PlopMark() {return <a className="plop-wordmark" href="/" aria-label="plop 홈">plop<span aria-hidden="true">.</span></a>;}
 export function Pond({persona, children}: {persona?: Persona; children?: React.ReactNode}) {
   const p = persona || getPersona();
-  return <div className="plop-pond"><div className="plop-orbit orbit-one"/><div className="plop-orbit orbit-two"/><div className="plop-orbit orbit-three"/><div className="pond-friend"><Mascot size={180} tint={MASCOT_TINTS[p.tint]} shape={p.shape} material={p.material} mood="happy"/></div>{children}</div>;
+  return <div className="plop-pond"><div className="plop-orbit orbit-one"/><div className="plop-orbit orbit-two"/><div className="plop-orbit orbit-three"/><div className="pond-friend"><Mascot size={180} tint={MASCOT_TINTS[p.tint]} shape={p.shape} material={p.material} accessory={p.accessory} blush={!!p.blush} mood="happy"/></div>{children}</div>;
 }
 export function PersonaEditor({value,onChange}: {value:Persona; onChange:(value:Persona)=>void}) {
   const [name,setName] = useState(value.name), [editing,setEditing] = useState(false);
   useEffect(()=>{if(!editing)setName(value.name);},[value.name,editing]);
+  const [play,replay]=useState(0);
   return <div className="persona-editor">
     <label>비서의 이름<input value={name} maxLength={16} onFocus={()=>setEditing(true)} onChange={e=>setName(e.target.value)} onBlur={()=>{onChange({...value,name:name.trim()||value.name});setEditing(false);}} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur();}} placeholder="어떤 이름으로 부를까요?"/></label>
-    <fieldset><legend>비서와 앱 색상</legend><div className="persona-swatches">{Object.entries(MASCOT_TINTS).map(([key,tint])=><button type="button" key={key} style={{background:tint.top}} aria-label={{mint:'민트',peach:'귤빛',sky:'하늘',lilac:'라일락'}[key]} aria-pressed={value.tint===key} onClick={()=>onChange({...value,tint:key as Persona['tint']})}>{value.tint===key?'✓':''}</button>)}</div></fieldset>
-    <fieldset><legend>모양</legend><div className="persona-forms">{(['cloud','drop','pebble'] as const).map((shape,i)=><button type="button" key={shape} aria-pressed={value.shape===shape} onClick={()=>onChange({...value,shape})}><Mascot size={42} shape={shape} material={value.material} tint={MASCOT_TINTS[value.tint]}/><span>{['구름','퐁당','조약돌'][i]}</span></button>)}</div></fieldset>
-    <fieldset><legend>질감</legend><div className="persona-forms">{(['soft','glass','clay'] as const).map((material,i)=><button type="button" key={material} aria-pressed={value.material===material} onClick={()=>onChange({...value,material})}><Mascot size={42} shape={value.shape} material={material} tint={MASCOT_TINTS[value.tint]}/><span>{['보송','젤리','물결'][i]}</span></button>)}</div></fieldset>
+    <fieldset><legend>비서와 앱 색상</legend><div className="persona-swatches">{Object.entries(MASCOT_TINTS).map(([key,tint])=><button type="button" key={key} style={{background:tint.top}} aria-label={{mint:'민트',peach:'귤빛',sky:'하늘',lilac:'라일락',rose:'장밋빛',lemon:'레몬'}[key]} aria-pressed={value.tint===key} onClick={()=>onChange({...value,tint:key as Persona['tint']})}>{value.tint===key?'✓':''}</button>)}</div></fieldset>
+    <fieldset><legend>모양</legend><div className="persona-forms extras">{(['cloud','drop','pebble','mellow'] as const).map((shape,i)=><button type="button" key={shape} aria-pressed={value.shape===shape} onClick={()=>{replay(n=>n+1);onChange({...value,shape});}}><Mascot key={value.shape===shape?play:0} className={value.shape===shape&&play?"greet":""} accessory={value.accessory} blush={!!value.blush} size={42} shape={shape} material={value.material} tint={MASCOT_TINTS[value.tint]}/><span>{['구름','퐁당','조약돌','멍'][i]}</span></button>)}</div></fieldset>
+    <fieldset><legend>질감</legend><div className="persona-forms">{(['soft','glass','clay'] as const).map((material,i)=><button type="button" key={material} aria-pressed={value.material===material} onClick={()=>onChange({...value,material})}><Mascot accessory={value.accessory} blush={!!value.blush} size={42} shape={value.shape} material={material} tint={MASCOT_TINTS[value.tint]}/><span>{['펠트','입체','무광'][i]}</span></button>)}</div></fieldset>
+    <fieldset><legend>액세서리</legend><div className="persona-forms extras">
+      {(['none','bow','cap','glasses'] as const).map((a,i)=><button type="button" key={a} aria-pressed={value.accessory===a} onClick={()=>onChange({...value,accessory:a})}>
+        <Mascot size={42} shape={value.shape} material={value.material} tint={MASCOT_TINTS[value.tint]} accessory={a} blush={!!value.blush}/>
+        <span>{['없음','나비넥타이','모자','안경'][i]}</span>
+      </button>)}
+    </div></fieldset>
+    <button type="button" className="ghost blush-choice" aria-pressed={!!value.blush} onClick={()=>onChange({...value,blush:!value.blush})}>볼터치 {value.blush?'켜짐':'꺼짐'}</button>
   </div>;
 }
 

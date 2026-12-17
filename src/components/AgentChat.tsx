@@ -502,7 +502,7 @@ export function AgentChat(props: Props) {
       <header className="agent-head" onPointerDown={props.onHeaderPointerDown}>
         <button type="button" id="daru-identity" className="daru-identity" aria-label="플롭 설정" title="플롭 설정" onClick={toggleSettings}
           aria-expanded={!!settingsOpen} aria-controls={settingsOpen?'daru-preferences':undefined}>
-          <Mascot size={28} mood={dictation.state==='listening'?'listening':thinking?'thinking':'idle'} />
+          <Mascot className="greet" size={28} mood={dictation.state==='listening'?'listening':thinking?'thinking':'idle'} />
           <strong>{persona.name} <Icon name="right" size={12}/></strong>
         </button>
         <button type="button" className="icon-button" aria-label="메시지 검색" title="메시지 검색 (⌘F)"
@@ -631,7 +631,6 @@ export function AgentChat(props: Props) {
       </div>
 
       {chats.unsaved && <p className="chat-notice" role="alert">저장 공간이 부족해 대화 기록을 이 창에서만 볼 수 있어요.</p>}
-      {checkingModel && <p className="chat-notice" role="status">연결을 확인하고 있어요.</p>}
       {current.unavailable && <p className="chat-notice" role="alert">
         연결할 수 없어요. 설정에서 계정과 대화 모델을 확인해 주세요.{' '}
         {window.daru && <button type="button" className="link" onClick={() => setModelRefresh(value => value + 1)}>다시 확인</button>}

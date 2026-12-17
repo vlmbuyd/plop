@@ -122,3 +122,6 @@
 .triage li {background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:10px 2px}
 .triage details summary {font-size:12px;color:var(--muted);list-style:none;cursor:pointer;padding:6px}
 .triage details[open] {width:100%}
+.tl-day.date-target {flex-direction:column;gap:0;justify-content:center}
+.tl-day.date-target .day-link {padding-block:0}
+.tl-day.date-target .date-prompt {font-size:10px;line-height:14px}

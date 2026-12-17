@@ -1,3 +1,4 @@
+import {workPatterns} from './workPatterns';
 import {isWorkingInstruction, memoryInput, type MemoryInput} from './memoryPolicy';
 /**
  * What Daru remembers about the person, and the routines it runs on its own.
@@ -243,6 +244,7 @@ export function learnFacts(items: Item[], now = today()): {key: string; text: st
     const slip = [...byCat.entries()].filter(([, r]) => r.all >= 4).sort((a, b) => a[1].done / a[1].all - b[1].done / b[1].all)[0];
     facts.push({key: 'follow-through', text: `계획한 할 일 ${planned.length}개 중 ${done}개를 끝냈어요.${slip && slip[1].done / slip[1].all < done / planned.length ? ` ${categoryLabel(slip[0], inputCategoryLabels())} 일이 가장 자주 밀려요.` : ''}`});
   }
+  for(const {key,text} of workPatterns(recent,now)) facts.push({key,text});
   return facts;
 }
 

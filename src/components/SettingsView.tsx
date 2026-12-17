@@ -244,7 +244,7 @@ export function DaruSettings({items,onClose,onNavigate}: {items:Item[];onClose?:
   useEffect(()=>{close.current?.focus({preventScroll:true});},[]);
   const persona = usePersona();
   const content=<>
-    <details className="daru-setting-detail persona-settings" open><summary><Mascot size={64} mood="happy"/><span>{persona.name} 꾸미기</span></summary><PersonaEditor value={persona} onChange={savePersona}/></details>
+    <details className="daru-setting-detail persona-settings" open><summary><Mascot key={persona.shape} className="greet" size={80}/><span>{persona.name} 꾸미기</span></summary><PersonaEditor value={persona} onChange={savePersona}/></details>
     <section className="daru-model-setting"><DefaultModel /></section>
     <ReplySettings compact />
     <details className="daru-setting-detail"><summary>플롭이 기억하는 내용</summary><MemoryField items={items} /></details>

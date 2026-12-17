@@ -1190,3 +1190,27 @@ body.item-menu-open .ev .ev-face { transition:none; }
   .persona-forms button:hover svg { transform:translateY(-2px) rotate(-5deg); }
   .persona-forms button svg { transition:transform .25s var(--spring); }
 }
+[data-tint="rose"] { --now:#ffabc1; }
+[data-tint="lemon"] { --now:#f6df81; }
+.persona-editor .persona-swatches {flex-wrap:wrap;gap:10px}
+.persona-forms.extras {grid-template-columns:repeat(4,minmax(0,1fr));font-size:12px}
+.persona-forms.extras button {padding-inline:1px;word-break:keep-all}
+.blush-choice {align-self:start;font-size:12px}
+.blush-choice[aria-pressed=true] {color:var(--now);border-color:var(--now)}
+@media (prefers-reduced-motion:no-preference) {
+  .shape-cloud {--hello:puff;--think:drift;--listen:breathe}
+  .shape-drop {--hello:splash;--think:breathe;--listen:puff}
+  .shape-pebble {--hello:rock;--think:tilt;--listen:drift}
+  .shape-mellow {--hello:squish;--think:peek;--listen:tilt}
+  .mascot.greet.is-idle .mascot-body,.agent-nudge .mascot-body {animation:var(--hello) .72s ease-in-out}
+  .mascot.is-thinking .mascot-body {animation:var(--think) 1.6s ease-in-out infinite}
+  .mascot.is-listening .mascot-body {animation:var(--listen) 1.15s ease-in-out infinite}
+  @keyframes puff {30%{transform:scale(1.1,.93)}60%{transform:translateY(-4px) scale(1.04,1.07)}}
+  @keyframes splash {20%{transform:translateY(-7px) scale(.94,1.09)}48%{transform:scale(1.18,.75)}73%{transform:scale(.94,1.05)}}
+  @keyframes rock {27%{transform:translateX(-3px) rotate(-12deg)}62%{transform:translateX(3px) rotate(9deg)}}
+  @keyframes squish {33%,51%{transform:scale(1.15,.66)}75%{transform:scale(.95,1.1)}}
+  @keyframes peek {40%,65%{transform:translateX(2px) scale(1.04,.93)}}
+  @keyframes drift {50%{transform:translateY(-4px) rotate(3deg)}}
+  @keyframes breathe {50%{transform:scale(1.07,.94)}}
+  @keyframes tilt {50%{transform:rotate(-7deg)}}
+}

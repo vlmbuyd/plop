@@ -196,7 +196,7 @@ export function retrospective(items: Item[], dates: string[], now = today(), pal
       row.rank = Math.max(row.rank, 1);
     }
   }
-  for (const x of items) {
+  for (const x of [...items].sort((a,b)=>a.date.localeCompare(b.date))) {
     if (x.kind === 'note' || isBirthday(x)) continue;
     const ordinary = (routineIcon(x) || x.routine) && !isDue(x) && x.priority !== '높음'
       && x.monthly !== true && x.category !== '회의' && x.category !== '개인 약속';
@@ -406,18 +406,30 @@ export function narrativeRecap(current: ReturnType<typeof retrospective>) {
   const lines:string[]=[];
   const name = (x: typeof lead) => activityTitle(x.title).replace(/\s+(?:마감|완료)$/,'');
   const focus = name(lead);
-  const samples = (lead.examples || []).map(activityTitle).map(t=>t.startsWith(focus+' ')?t.slice(focus.length+1):t);
+  const samples = [...new Set((lead.examples || []).map(activityTitle).map(t=>t.startsWith(focus+' ')?t.slice(focus.length+1):t))].filter(t=>t && !t.includes(focus) && !focus.includes(t));
   if(samples.length>1) {
     lines.push(`‘${focus}’에선 ${samples[0]}부터 ${samples.at(-1)}까지 ${lead.days.size>1?'여러 날에 걸쳐 ':''}진행했어요.`);
   } else if(lead.days.size>1) lines.push(`‘${focus}’에 여러 날을 들였어요.`);
   else if(lead.logged && rows.every(x=>x.logged<=lead.logged)) lines.push(`공부한 시간은 ‘${focus}’에 가장 많이 쓰셨어요.`);
   else if(lead.timed && rows.every(x=>x.timed<=lead.timed)) lines.push(`완료한 일정 가운데 ‘${focus}’에 가장 긴 시간을 잡아 두셨어요.`);
   else lines.push(`‘${focus}’ 작업을 마쳤어요.`);
-  const later=rows.find(x=>x!==lead && x.date>lead.lastDate && x.days.size>1);
-  const parallel=rows.find(x=>x!==lead && x.days.size>1 && [...x.days].some(d=>lead.days.has(d)));
-  if(later) lines.push(`그 뒤에는 ‘${name(later)}’에 꾸준히 시간을 내셨어요.`);
-  else if(parallel) lines.push(`같은 날 ‘${name(parallel)}’도 함께 진행하곤 했어요.`);
-  const moment=rows.find(x=>x!==lead && x!==(later||parallel) && /수료|졸업|출시|합격|전시|여행|공연|영화|커피챗|발표|면접|이사/.test(x.title));
-  if(moment) lines.push(`${moment.date>lead.lastDate?'그 이후에는':moment.lastDate<lead.date?'그에 앞서':'그 사이에'} ‘${name(moment)}’도 있었어요.`);
-  return lines;
+  const distinct=rows.filter(x=>x!==lead && name(x) && !lines[0].includes(name(x)) && !name(x).includes(focus));
+  const later=distinct.find(x=>x.date>lead.lastDate && x.days.size>1);
+  const parallel=distinct.find(x=>x.days.size>1 && [...x.days].some(d=>lead.days.has(d)));
+  const other=later||parallel;
+  const moment=distinct.find(x=>x!==other && (!other || !name(other).includes(name(x))) &&
+    /수료|졸업|출시|합격|전시|여행|공연|영화|커피챗|발표|면접|이사/.test(x.title));
+  if(later && moment && moment.date>lead.lastDate && moment.lastDate<later.date) {
+    lines.push(`‘${name(moment)}’ 이후로는 ‘${name(later)}’에 꾸준히 시간을 내셨어요.`);
+  } else {
+    if(later) lines.push(`그 뒤에는 ‘${name(later)}’에 꾸준히 시간을 내셨어요.`);
+    else if(parallel) lines.push(`그중에는 ‘${name(parallel)}’도 함께 진행한 날이 있었어요.`);
+    if(moment){
+      const when=moment.date>lead.lastDate?'그 뒤에':moment.lastDate<lead.date?'그에 앞서':'그 무렵에';
+      if(other && moment.date>other.lastDate && moment.date>lead.lastDate)
+        lines.push(`이후에는 ‘${name(moment)}’도 있었어요.`);
+      else if(!other) lines.push(`${when} ‘${name(moment)}’도 있었어요.`);
+    }
+  }
+  return [lines.slice(0,2).join(' '),...lines.slice(2)];
 }

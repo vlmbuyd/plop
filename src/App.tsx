@@ -377,8 +377,8 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   }, [items, ready, profileReady, saveProfile]);
   useEffect(() => {
     if (!ready || !profileReady || !shouldRelearn(profileRef.current)) return;
-    void saveProfile(p => refreshMemory(p, itemsRef.current), false);
-  }, [ready, profileReady]);
+    void saveProfile(p => refreshMemory(p, itemsRef.current, day), false);
+  }, [ready, profileReady, day]);
 
   const sayRoutine = useCallback((r: Routine, key?: string) => {
     if (key && allChatEntries().some(e => e.routine === key)) return;
