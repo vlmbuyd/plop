@@ -46,7 +46,16 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
     : <path d="M9 29C9 13 24 10 37 13s20 13 19 27S40 58 25 55 7 43 9 29Z"/>;
   const id = React.useId().replace(/:/g, '');
   const flat=shape==='mellow';
+  const felt = material === 'soft';
+  const fluffy = felt && size >= 40;
+  const glasses = accessory === 'glasses';
+  const eyeY = flat ? 34 : 31.5;
+  const spacing = flat ? 12.8 : glasses ? 9.2 : 5.8;
+  const eyes = [32 - spacing, 32 + spacing];
+  const radius = flat ? 9.1 : 7.8;
   const e = EYES[mood];
+  const height = e.h * (flat ? .58 : glasses ? .84 : 1);
+  const hatY = {drop: 15, cloud: 16, pebble: 19, mellow: 21}[shape];
   return (
     <svg className={`mascot is-${mood} is-${material} shape-${shape} ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs>
@@ -64,35 +73,50 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
         <linearGradient id={id+'ink'} x2=".4" y2="1">
           <stop stopColor="#47484e"/><stop offset="1" stopColor="#121216"/>
         </linearGradient>
-        {material==='soft' && size>=40 && <filter id={id+'felt'} colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency=".95" numOctaves="3" stitchTiles="stitch"/>
-          <feColorMatrix type="saturate" values="0"/>
+        {accessory==='cap' && <linearGradient id={id+'wool'} x1=".25" y1="0" x2=".55" y2="1">
+          <stop stopColor="#ff9976"/><stop offset=".48" stopColor="#df594a"/><stop offset="1" stopColor="#942f39"/>
+        </linearGradient>}
+        {fluffy && <filter id={id+'felt'} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency=".83 1.12" numOctaves="3" seed="7" result="fibres"/>
+          <feDisplacementMap in="SourceGraphic" in2="fibres" scale="1.55" xChannelSelector="R" yChannelSelector="G" result="fuzz"/>
+          <feColorMatrix in="fibres" values=".40 .40 .40 0 -.10 .40 .40 .40 0 -.10 .40 .40 .40 0 -.10 0 0 0 0 1" result="nap"/>
+          <feBlend in="nap" in2="fuzz" mode="soft-light"/>
+          <feComposite in2="fuzz" operator="in"/>
         </filter>}
       </defs>
       <g className="mascot-body">
-        <g fill={`url(#${id}b)`}>{body}</g>
-        <g clipPath={`url(#${id}clip)`}>
-          {material!=='clay' && <rect width="64" height="64" fill={`url(#${id}shade)`} opacity={material==='soft' ? .76 : 1}/>}
-          {material==='soft' && size>=40 && <rect width="64" height="64" filter={`url(#${id}felt)`} opacity=".65" style={{mixBlendMode:'overlay'}}/>}
-          {material==='glass' && <path d="M13 30Q18 13 34 13" stroke="white" strokeWidth="3" strokeLinecap="round" opacity=".22" fill="none"/>}
-          {(blush ?? persona.blush) && [19,45].map(cx=><ellipse key={cx} cx={cx} cy="39" rx="4" ry="2.3" fill="#ff7982" opacity=".8"/>)}
+        <g filter={fluffy ? `url(#${id}felt)` : undefined}>
+          <g fill={`url(#${id}b)`}>{body}</g>
+          <g clipPath={`url(#${id}clip)`}>
+            {material!=='clay' && <rect width="64" height="64" fill={`url(#${id}shade)`} opacity={material==='soft' ? .76 : 1}/>}
+            {fluffy && <g fill="none" stroke={tint.bottom} strokeLinecap="round">
+              <path d={flat?'M9 40Q13 50 26 49':'M14 41Q16 49 25 51'} strokeWidth="1.6" strokeDasharray="1 3" opacity=".65"/>
+            </g>}
+            {material==='glass' && <path d="M13 30Q18 13 34 13" stroke="white" strokeWidth="3" strokeLinecap="round" opacity=".22" fill="none"/>}
+          </g>
         </g>
-        <g className="mascot-eyes" fill={`url(#${id}ink)`} transform={`translate(${e.dx} ${e.dy})`}>
+        {(blush ?? persona.blush) && [flat?16:19,flat?48:45].map(cx=>
+          <ellipse key={cx} cx={cx} cy={eyeY+(glasses?10:7)} rx="4" ry="2.3" fill="#ff7982" opacity=".85"/>)}
+        <g className="mascot-eyes" fill={`url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
           <g className="mascot-gaze">
-            <rect className="mascot-eye" x={flat?17:24} y={flat?32:31.5 - e.h / 2} width="4.4" height={flat?e.h*.58:e.h} rx="2.2" transform="rotate(-6 26.2 31.5)" />
-            <rect className="mascot-eye" x={flat?42.6:35.6} y={flat?32:31.5 - e.h / 2} width="4.4" height={flat?e.h*.58:e.h} rx="2.2" transform="rotate(-6 37.8 31.5)" />
+            {eyes.map(cx=><g key={cx} className="mascot-eye">
+              <rect x={cx-2.25} y={eyeY-height/2} width="4.5" height={height} rx="2.25"/>
+              {felt && size>=40 && <circle cx={cx-.65} cy={eyeY-height*.22} r=".65" fill="#fff" opacity=".48"/>}
+            </g>)}
           </g>
         </g>
         {accessory==='bow' && <g fill={`url(#${id}ink)`} transform={flat?"translate(32 50)":"translate(32 54)"}>
           <path d="M0 0Q-19 -14 -17 -5V5Q-17 12 0 2Q17 12 17 5V-5Q19 -14 0 0"/>
           <rect x="-3.5" y="-4" width="7" height="9" rx="3"/>
         </g>}
-        {accessory==='cap' && <g transform={(flat?"translate(0 6) ":"")+"rotate(-13 32 16)"} fill={`url(#${id}ink)`}>
-          <path d="M15 16C16 -4 45 -4 46 16Z"/><rect x="9" y="13" width="39" height="5" rx="2.5"/>
-          <circle cx="30" cy="9" r="2" fill={tint.top}/>
+        {accessory==='cap' && <g transform={`translate(30 ${hatY}) rotate(-12)`}>
+          <path d="M-15 -1Q-2 -5 15 -1L14 3Q0 1 -14 3Z" fill="#792f32"/>
+          <path d="M-17 0C-25 -5 -15 -13 -3 -13C9 -14 22 -9 19 -3Q18 1 13 1Q0 -1 -17 0Z" fill={`url(#${id}wool)`}/>
+          <path d="M-2 -12q0 -3 -2 -3" fill="none" stroke="#b5433b" strokeWidth="3" strokeLinecap="round"/>
         </g>}
-        {accessory==='glasses' && <g transform={flat?"translate(0 2)":undefined} stroke="#26242c" strokeWidth="2" fill="none">
-          <circle cx="22" cy="32" r="9"/><circle cx="42" cy="32" r="9"/><path d="M31 32h2M9 29l4 1M51 30l4 -1"/>
+        {glasses && <g stroke="#282430" strokeWidth={size<36?2:1.65} strokeLinecap="round" fill="none">
+          {eyes.map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} fill="#fff" fillOpacity=".06"/>)}
+          <path d={`M${eyes[0]+radius} ${eyeY} Q32 ${eyeY-2} ${eyes[1]-radius} ${eyeY} M${eyes[0]-radius} ${eyeY-1} l-3 -1 M${eyes[1]+radius} ${eyeY-1} l3 -1`}/>
         </g>}
       </g>
     </svg>

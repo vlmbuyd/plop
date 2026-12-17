@@ -1195,8 +1195,6 @@ body.item-menu-open .ev .ev-face { transition:none; }
 .persona-editor .persona-swatches {flex-wrap:wrap;gap:10px}
 .persona-forms.extras {grid-template-columns:repeat(4,minmax(0,1fr));font-size:12px}
 .persona-forms.extras button {padding-inline:1px;word-break:keep-all}
-.blush-choice {align-self:start;font-size:12px}
-.blush-choice[aria-pressed=true] {color:var(--now);border-color:var(--now)}
 @media (prefers-reduced-motion:no-preference) {
   .shape-cloud {--hello:puff;--think:drift;--listen:breathe}
   .shape-drop {--hello:splash;--think:breathe;--listen:puff}

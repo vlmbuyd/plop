@@ -24,12 +24,16 @@ export function PersonaEditor({value,onChange}: {value:Persona; onChange:(value:
     <fieldset><legend>모양</legend><div className="persona-forms extras">{(['cloud','drop','pebble','mellow'] as const).map((shape,i)=><button type="button" key={shape} aria-pressed={value.shape===shape} onClick={()=>{replay(n=>n+1);onChange({...value,shape});}}><Mascot key={value.shape===shape?play:0} className={value.shape===shape&&play?"greet":""} accessory={value.accessory} blush={!!value.blush} size={42} shape={shape} material={value.material} tint={MASCOT_TINTS[value.tint]}/><span>{['구름','퐁당','조약돌','멍'][i]}</span></button>)}</div></fieldset>
     <fieldset><legend>질감</legend><div className="persona-forms">{(['soft','glass','clay'] as const).map((material,i)=><button type="button" key={material} aria-pressed={value.material===material} onClick={()=>onChange({...value,material})}><Mascot accessory={value.accessory} blush={!!value.blush} size={42} shape={value.shape} material={material} tint={MASCOT_TINTS[value.tint]}/><span>{['펠트','입체','무광'][i]}</span></button>)}</div></fieldset>
     <fieldset><legend>액세서리</legend><div className="persona-forms extras">
-      {(['none','bow','cap','glasses'] as const).map((a,i)=><button type="button" key={a} aria-pressed={value.accessory===a} onClick={()=>onChange({...value,accessory:a})}>
+      {(['bow','cap','glasses'] as const).map((a,i)=><button type="button" key={a} aria-pressed={value.accessory===a}
+        onClick={()=>onChange({...value,accessory:value.accessory===a?'none':a})}>
         <Mascot size={42} shape={value.shape} material={value.material} tint={MASCOT_TINTS[value.tint]} accessory={a} blush={!!value.blush}/>
-        <span>{['없음','나비넥타이','모자','안경'][i]}</span>
+        <span>{['나비넥타이','모자','안경'][i]}</span>
       </button>)}
+      <button type="button" aria-pressed={!!value.blush} onClick={()=>onChange({...value,blush:!value.blush})}>
+        <Mascot size={42} shape={value.shape} material={value.material} tint={MASCOT_TINTS[value.tint]} accessory="none" blush/>
+        <span>볼터치</span>
+      </button>
     </div></fieldset>
-    <button type="button" className="ghost blush-choice" aria-pressed={!!value.blush} onClick={()=>onChange({...value,blush:!value.blush})}>볼터치 {value.blush?'켜짐':'꺼짐'}</button>
   </div>;
 }
 
