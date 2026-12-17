@@ -1023,7 +1023,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
                 return saved ? '' : '저장하지 못했어요.';
               }} /> }
             {!listLayout && isTimeline(mode) && (
-              <div className={mode === 'day' ? 'day-split' : 'timeline-wrap with-mini'}>
+              <div className={mode === 'day' ? 'timeline-wrap day-view' : 'timeline-wrap with-mini'}>
               {showMini && miniVisible && <CalendarSide dates={dates} items={items} palette={prefs.palette}
                 overlay={compactMini} onClose={() => toggleMini(false)} onSelect={jumpTo} onMonth={openMonth}
                 onOpen={x => { setMiniOverlayOpen(false); openEditor(x); }}

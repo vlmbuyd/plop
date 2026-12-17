@@ -1,9 +1,6 @@
 // Run with node scripts/render-friends.mjs (requires ffmpeg). Bake lighting once,
 // leaving the SVG silhouette, tint, animated eyes and accessories independent.
-import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-const code=readFileSync('src/components/Mascot.tsx','utf8');
-const lobes=JSON.parse(code.split('MASCOT_LOBES: [number, number, number][] = ')[1].split(';')[0].replace(/,\s*\]/g,']'));
 const size=768, unit=size/64;
 let seed=311;
 function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296-.5;}
@@ -30,7 +27,8 @@ for(const name of ['cloud','pebble','mellow','drop']){
     const x=(i%size+.5)/unit, y=(Math.floor(i/size)+.5)/unit;
     let d;
     if(name==='cloud'){
-      d=Math.min(...lobes.map(([u,v,r])=>Math.hypot(x-u,y-v)-r));
+      // Light the cloud as a single cushion, not a separate sphere per lobe.
+      d=Math.hypot(x-32,(y-36)*1.04)-28;
     }else if(name==='drop'){
       d=Math.min(Math.hypot(x-32,(y-39)*1.28)-27,Math.hypot(x-31,(y-27)*.55)-12);
     }else if(name==='mellow'){

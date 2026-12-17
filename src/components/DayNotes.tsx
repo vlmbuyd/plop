@@ -1,6 +1,6 @@
 import {PlopRipple, usePlopRipple} from './PlopRipple';
 import {useImeEnter} from '../useImeEnter';
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {colorOf, longDate, type CategoryColors, type Item} from '../domain';
 import {Icon} from './Icon';
 import {Mascot} from './Mascot';
@@ -17,13 +17,33 @@ type Props = {
   onAsk: () => void;
 };
 
-/**
- * Brain dump for one day: type a thought, press Enter, it's saved; the next
- * line is ready right away. Pasting several lines saves each one. When the list
- * has something in it, 플롭 can turn the whole lot into tasks placed in free time.
- */
 export function DayNotes({date, items, palette, busy, ...props}: Props) {
-  const [text, setText] = useState('');
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [drafts, setDrafts] = useState<Record<string,string>>({});
+  const text = drafts[date] ?? '';
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({preventScroll:true});
+  }
+  useEffect(() => {
+    setOpen(false);
+    setFresh([]);
+    setError('');
+  }, [date]);
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: Event) {
+      if (!panel.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [open]);
   const [fresh, setFresh] = useState<string[]>([]);
   const [error, setError] = useState('');
   const enter = useImeEnter(() => add([text]));
@@ -40,29 +60,36 @@ export function DayNotes({date, items, palette, busy, ...props}: Props) {
     try {
       if (await props.onAdd(lines) === false) { setError('저장하지 못했어요. 다시 시도해 주세요.'); return; }
       setFresh(lines); ripple.play();
-      setText(current => current === text ? '' : current);
+      setDrafts(current => (current[date] ?? '') === text ? {...current, [date]: ''} : current);
     } catch { setError('저장하지 못했어요. 다시 시도해 주세요.'); }
     finally { saving.current = false; }
   }
 
   return (
-    <aside className="day-notes" aria-label="하루 메모">
+    <>
+    <button type="button" className="dn-trigger" ref={trigger} aria-expanded={open} aria-controls={open?'day-records':undefined}
+      onClick={()=>setOpen(!open)} aria-label={`이날의 기록 ${notes.length}개`}>
+      기록 {notes.length > 0 && <b>{notes.length}</b>}<Icon name="right" size={12}/>
+    </button>
+    {open && <aside id="day-records" ref={panel} className="day-notes" aria-label="이날의 기록"
+      onKeyDown={e=>{if(e.key==='Escape' && !e.nativeEvent.isComposing){e.stopPropagation();close();}}}>
       <header>
-        <h2>하루 메모</h2>
-        <p className="muted">{longDate(date)}</p>
+        <h2>{longDate(date)} 기록</h2>
+        <button type="button" className="icon-button" onClick={close} aria-label="기록 닫기"><Icon name="close" size={15}/></button>
       </header>
-      <label className="dn-input plop-drop"><PlopRipple signal={ripple.signal}/>
+      <div className="dn-input plop-drop"><PlopRipple signal={ripple.signal}/>
         <Icon name="plus" size={15} />
-        <input aria-label="하루 메모 입력" value={text} placeholder="생각나는 일을 툭 던져두세요" autoComplete="off"
+        <input autoFocus aria-label="하루 메모 입력" value={text} placeholder="기억할 일이나 결정 사항" autoComplete="off"
           onCompositionStart={enter.onCompositionStart} onCompositionEnd={enter.onCompositionEnd}
-          onChange={e => setText(e.target.value)} onKeyDown={enter.onKeyDown}
+          onChange={e => setDrafts({...drafts, [date]: e.target.value})} onKeyDown={enter.onKeyDown}
           onPaste={e => {
             const pasted = e.clipboardData.getData('text');
             if (!pasted.includes('\n')) return;
             e.preventDefault();
             add([text + pasted]);
           }} />
-      </label>
+        <button type="button" className="icon-button" aria-label="기록 저장" disabled={!text.trim() || busy} onClick={()=>add([text])}><Icon name="send" size={15}/></button>
+      </div>
       {error && <p role="alert">{error}</p>}
       <ul className="notes">
         {notes.map(n => (
@@ -77,16 +104,17 @@ export function DayNotes({date, items, palette, busy, ...props}: Props) {
             </button>
           </li>
         ))}
-        {!notes.length && <li className="notes-empty muted">할 일, 떠오른 생각, 잊으면 안 될 것까지<br />한 줄씩 던져 두세요.</li>}
+        {!notes.length && <li className="notes-empty muted">이 날짜에 저장돼요. 할 일로 바꾸려면 ✓를 누르세요.</li>}
       </ul>
-      <button type="button" className="dn-sort" disabled={!notes.length || busy} onClick={props.onAsk}>
-        <Mascot size={26} mood={notes.length ? 'happy' : 'idle'} />
+      {notes.length > 0 && <button type="button" className="dn-sort" disabled={busy} onClick={()=>{setOpen(false);props.onAsk();}}>
+        <Mascot size={26} mood="happy" />
         <span>
-          <strong>{notes.length ? `플롭에게 ${notes.length}개 정리 맡기기` : '플롭에게 정리 맡기기'}</strong>
-          <small>할 일로 바꿔 빈 시간에 넣어 드려요</small>
+          <strong>기록 {notes.length}개로 계획 세우기</strong>
+          <small>플롭이 할 일을 찾아 빈 시간을 제안해요</small>
         </span>
         <Icon name="spark" size={15} />
-      </button>
-    </aside>
+      </button>}
+    </aside>}
+    </>
   );
 }

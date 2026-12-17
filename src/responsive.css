@@ -95,3 +95,9 @@
   .chat-plan.is-week .chat-plan-timeline {overflow-x:auto;overscroll-behavior-x:contain}
   .chat-plan.is-week .timeline {min-width:620px}
 }
+
+@media (max-width: 560px) {
+  .toast { width:max-content; max-width:calc(100vw - 24px); bottom:80px; }
+  .day-view .tl-day {padding-right:58px}
+  .day-notes .dn-input input {font-size:12px}
+}

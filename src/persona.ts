@@ -1,15 +1,15 @@
 import {useSyncExternalStore} from 'react';
 import {workspaceStorage} from './workspaceStorage';
-export type Persona = {name: string; tint: 'mint' | 'peach' | 'sky' | 'lilac' | 'rose' | 'lemon'; blush?:boolean; accessory: 'none' | 'sprout' | 'star' | 'bow' | 'cap' | 'glasses'; shape: 'cloud' | 'drop' | 'pebble' | 'mellow'; material: 'soft' | 'cotton' | 'glass' | 'clay'; onboarded: boolean};
+export type Persona = {name: string; tint: 'mint' | 'peach' | 'sky' | 'lilac' | 'rose' | 'lemon'; blush?:boolean; accessory: 'none' | 'sprout' | 'star' | 'bow' | 'cap' | 'glasses'; shape: 'cloud' | 'drop' | 'pebble' | 'mellow'; material: 'cotton' | 'glass' | 'clay'; onboarded: boolean};
 export const PERSONA_KEY = 'plop.persona';
-const initial: Persona = {name: '플롭', tint: 'mint', accessory: 'none', shape: 'cloud', material: 'soft', onboarded: false};
-export function cleanPersona(value: Partial<Persona> = {}): Persona {
+const initial: Persona = {name: '플롭', tint: 'mint', accessory: 'none', shape: 'cloud', material: 'cotton', onboarded: false};
+export function cleanPersona(value: Partial<Omit<Persona, 'material'>> & {material?: Persona['material'] | 'soft'} = {}): Persona {
   return {name: typeof value.name === 'string' ? value.name.trim().slice(0, 16) || initial.name : initial.name,
     tint: ['mint', 'peach', 'sky', 'lilac', 'rose', 'lemon'].includes(value.tint || '') ? value.tint! : 'mint',
     accessory: ['bow','cap','glasses'].includes(value.accessory || '') ? value.accessory! : 'none',
     ...(value.blush === true ? {blush:true} : {}),
     shape: ['cloud','drop','pebble','mellow'].includes(value.shape || '') ? value.shape! : 'cloud',
-    material: ['soft','cotton','glass','clay'].includes(value.material || '') ? value.material! : 'soft', onboarded: value.onboarded === true};
+    material: value.material === 'glass' || value.material === 'clay' ? value.material : 'cotton', onboarded: value.onboarded === true};
 }
 let raw: string | null | undefined, cached = initial;
 export function getPersona(): Persona {

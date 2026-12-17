@@ -589,7 +589,7 @@ export function AgentChat(props: Props) {
               </li>
             </React.Fragment>
           ))}
-          {thinking && <li className="msg msg-agent is-thinking" aria-label="답을 준비하는 중"><Mascot size={22} mood="thinking" /><span /><span /><span /></li>}
+          {thinking && <li className="msg msg-agent reply-pending" aria-label="답을 준비하는 중"><Mascot size={22} mood="thinking" /><span /><span /><span /></li>}
           {review && (
             <li className="msg msg-agent agent-review" aria-label="저장 전 확인">
               <ul>

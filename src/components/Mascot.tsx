@@ -40,6 +40,7 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
   const tint = chosenTint || MASCOT_TINTS[persona.tint];
   const shape = chosenShape || persona.shape;
   const material = chosenMaterial || persona.material;
+  const matte = material === 'clay';
   const cotton = material === 'cotton';
   const lighting = './textures/'+shape+'.png';
   const body = shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
@@ -48,15 +49,14 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
     : <path d="M9 29C9 13 24 10 37 13s20 13 19 27S40 58 25 55 7 43 9 29Z"/>;
   const id = React.useId().replace(/:/g, '');
   const flat=shape==='mellow';
-  const felt = material === 'soft';
-  const fluffy = (felt || cotton) && size >= 40;
+  const fluffy = cotton && size >= 40;
   const glasses = accessory === 'glasses';
   const eyeY = flat ? 34 : 31.5;
-  const spacing = flat ? 12.8 : glasses ? 9.2 : 5.8;
+  const spacing = flat ? 14 : glasses ? 10 : 8.25;
   const eyes = [32 - spacing, 32 + spacing];
   const radius = flat ? 9.1 : 7.8;
   const e = EYES[mood];
-  const height = e.h * (flat ? .58 : glasses ? .84 : 1);
+  const height = e.h * (flat ? .58 : glasses ? .8 : .92);
   const hatY = {drop: 15, cloud: 16, pebble: 19, mellow: 21}[shape];
   return (
     <svg className={`mascot is-${mood} is-${material} shape-${shape} ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
@@ -66,10 +66,10 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <stop offset="1" stopColor={tint.bottom} />
         </linearGradient>
         <clipPath id={`${id}clip`}>{body}</clipPath>
-        <radialGradient id={id+'shade'} cx=".32" cy=".22" r=".82">
-          <stop stopColor="#fff" stopOpacity=".56"/>
+        <radialGradient id={id+'shade'} cx=".35" cy=".23" r=".9">
+          <stop stopColor="#fff" stopOpacity=".36"/>
           <stop offset=".46" stopColor="white" stopOpacity="0"/>
-          <stop offset=".88" stopColor="#191021" stopOpacity=".38"/>
+          <stop offset=".88" stopColor="#191021" stopOpacity=".2"/>
           <stop offset="1" stopColor="#111426" stopOpacity=".16"/>
         </radialGradient>
         <linearGradient id={id+'ink'} x2=".4" y2="1">
@@ -79,7 +79,7 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <stop stopColor="#505052"/><stop offset=".48" stopColor="#272729"/><stop offset="1" stopColor="#101011"/>
         </linearGradient>}
         <radialGradient id={id+'eye'} cx=".33" cy=".26" r=".78">
-          <stop stopColor={material==='glass'?'#9295a6':felt?'#56545a':cotton?'#3b3939':'#353434'}/>
+          <stop stopColor={material==='glass'?'#44414a':'#373435'}/>
           <stop offset=".49" stopColor={cotton?'#272625':'#212029'}/>
           <stop offset=".88" stopColor="#111117"/>
           <stop offset="1" stopColor="#27262a"/>
@@ -90,33 +90,34 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
       </defs>
       <g className="mascot-body">
         <g clipPath={`url(#${id}clip)`} style={{isolation:'isolate'}}>
-          <rect width="64" height="64" fill={`url(#${id}b)`}/>
-          <image href={lighting} width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity={material==='clay' ? .24:cotton ? .65:.74}/>
-          {fluffy && <image href="./textures/fibres.png" width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity={cotton ? .19:.30}/>}
-          {material==='glass' && <rect width="64" height="64" fill={`url(#${id}shade)`} opacity=".5"/>}
+          <rect width="64" height="64" fill={matte ? tint.top : `url(#${id}b)`}/>
+          {!matte && <image href={lighting} width="64" height="64" style={{mixBlendMode:'hard-light'}}
+            opacity={cotton ? .42 : .32}/>}
+          {fluffy && <image href="./textures/fibres.png" width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity=".25"/>}
+          {cotton && <rect width="64" height="64" fill={tint.top} opacity=".17"/>}
+          {material==='glass' && <rect width="64" height="64" fill={`url(#${id}shade)`}/>}
         </g>
         {(blush ?? persona.blush) && [flat?16:19,flat?48:45].map(cx=>
           <ellipse key={cx} cx={cx} cy={eyeY+(glasses?10:7)} rx="4" ry="2.3" fill="#ff7982" opacity=".85"/>)}
-        <g className="mascot-eyes" fill={`url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
+        <g className="mascot-eyes" fill={matte ? '#242429' : `url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
           <g className="mascot-gaze">
             {eyes.map(cx=><g key={cx} className="mascot-eye">
-              <ellipse cx={cx+.22} cy={eyeY+.46} rx="4.45" ry={height*.78} fill={`url(#${id}seat)`}/>
-              <ellipse cx={cx} cy={eyeY} rx={flat?2.28:2.76} ry={height/2} fill={`url(#${id}eye)`}/>
-              {(felt || material==='glass') && <ellipse cx={cx-.82} cy={eyeY-height*.21} rx={felt ? .56:.85} ry={felt ? .48:.62} fill="#fff" opacity={felt ? .48:.85}/>}
+              {!matte && <ellipse cx={cx+.12} cy={eyeY+.32} rx="3.7" ry={height*.69} fill={`url(#${id}seat)`} opacity=".52"/>}
+              <ellipse cx={cx} cy={eyeY} rx={flat ? 2.15 : 2.5} ry={height/2} fill={matte ? '#222128' : `url(#${id}eye)`}/>
             </g>)}
           </g>
         </g>
-        {accessory==='bow' && <g fill={`url(#${id}ink)`} transform={`translate(32 ${flat?50:54}) scale(${cotton ? .86 : 1})`}>
+        {accessory==='bow' && <g fill={matte ? '#242429' : `url(#${id}ink)`} transform={`translate(32 ${flat?50:54}) scale(${cotton ? .86 : 1})`}>
           <path d="M0 0Q-19 -14 -17 -5V5Q-17 12 0 2Q17 12 17 5V-5Q19 -14 0 0"/>
           <rect x="-3.5" y="-4" width="7" height="9" rx="3"/>
         </g>}
         {accessory==='cap' && <g transform={`translate(30 ${hatY}) rotate(-12)`}>
           <path d="M-15 -1Q-2 -5 15 -1L14 3Q0 1 -14 3Z" fill="#171719"/>
-          <path d="M-17 0C-25 -5 -15 -13 -3 -13C9 -14 22 -9 19 -3Q18 1 13 1Q0 -1 -17 0Z" fill={`url(#${id}wool)`}/>
+          <path d="M-17 0C-25 -5 -15 -13 -3 -13C9 -14 22 -9 19 -3Q18 1 13 1Q0 -1 -17 0Z" fill={matte ? '#252528' : `url(#${id}wool)`}/>
           <path d="M-2 -12q0 -3 -2 -3" fill="none" stroke="#38383a" strokeWidth="3" strokeLinecap="round"/>
         </g>}
         {glasses && <g stroke="#282430" strokeWidth={size<36?2:1.65} strokeLinecap="round" fill="none">
-          {eyes.map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} fill="#fff" fillOpacity=".06"/>)}
+          {eyes.map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} />)}
           <path d={`M${eyes[0]+radius} ${eyeY} Q32 ${eyeY-2} ${eyes[1]-radius} ${eyeY} M${eyes[0]-radius} ${eyeY-1} l-3 -1 M${eyes[1]+radius} ${eyeY-1} l3 -1`}/>
         </g>}
       </g>

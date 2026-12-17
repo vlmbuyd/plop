@@ -138,7 +138,8 @@ test('browser preview: agent chat, review, edit, keyboard move, complete, delete
   assert.equal((ui.getByLabelText('보기') as HTMLSelectElement).value, '5day');
   fireEvent.keyDown(document.body, {key: 'd', code: 'KeyD'});
 
-  // 하루 has a brain dump next to the timeline; a note can become a task.
+  assert.equal(ui.queryByLabelText('하루 메모 입력'), null);
+  fireEvent.click(ui.getByRole('button', {name:'이날의 기록 0개'}));
   const dump = ui.getByLabelText('하루 메모 입력') as HTMLInputElement;
   for (const line of ['샘플 생각 하나', '샘플 생각 둘']) {
     fireEvent.change(dump, {target: {value: line}});
@@ -150,6 +151,12 @@ test('browser preview: agent chat, review, edit, keyboard move, complete, delete
   await waitFor(() => assert.equal(stored().filter(x => x.title.startsWith('샘플 생각')).length, 2));
   fireEvent.click(ui.getByRole('button', {name: '샘플 생각 하나 할 일로 바꾸기'}));
   await waitFor(() => assert.equal((find('샘플 생각 하나') as Row & {kind: string}).kind, 'task'));
+
+  fireEvent.keyDown(dump,{key:'Escape'});
+  assert.equal(ui.queryByLabelText('하루 메모 입력'), null);
+  fireEvent.click(ui.getByRole('button',{name:'이날의 기록 1개'}));
+  fireEvent.pointerDown(document.body);
+  assert.equal(ui.queryByLabelText('하루 메모 입력'), null);
 
   // The corner button folds the early hours and the band unfolds them.
   fireEvent.click(ui.getByRole('button', {name: '0시–7시 접기'}));

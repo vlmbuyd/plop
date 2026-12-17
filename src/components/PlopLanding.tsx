@@ -18,7 +18,7 @@ const friends = [
   ['구름','cloud','mint','cotton','bow'],
   ['멍','mellow','lemon','clay','glasses'],
   ['퐁당','drop','rose','glass','cap'],
-  ['조약돌','pebble','sky','soft','none'],
+  ['조약돌','pebble','sky','cotton','none'],
 ] as const;
 function Friend({i=0,size=50,mood='idle'}:{i?:number;size?:number;mood?:'idle'|'thinking'|'happy'}) {
   const [,shape,tint,material,accessory]=friends[i];
