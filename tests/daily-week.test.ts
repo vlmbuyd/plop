@@ -40,7 +40,7 @@ test('an open timetable rolls over on Monday in Seoul and a skipped occurrence s
     `[data-col-date="${day}"] [data-item-id="daily:${day}:${slot}"]`);
   try {
     await waitFor(() => assert.ok(row(sunday, 'lunch')));
-    assert.equal(row(monday, 'lunch'), null);
+    assert.equal(!!row(monday, 'lunch'), false);
     assert.ok(row(monday, 'dinner'));
     fireEvent.change(ui.getByLabelText('보기'), {target:{value:'week'}});
     assert.ok(midnight);
@@ -57,12 +57,12 @@ test('an open timetable rolls over on Monday in Seoul and a skipped occurrence s
     const choose = (name: string) => fireEvent.click(within(ui.getByRole('dialog')).getByRole('button', {name}));
     menuDelete(monday, 'lunch');
     choose('이 일정만 삭제');
-    await waitFor(() => assert.equal(row(monday, 'lunch'), null));
+    await waitFor(() => assert.equal(!!row(monday, 'lunch'), false));
     assert.deepEqual(JSON.parse(localStorage.getItem(profileKey)!).daily.skipped, [lunch.id]);
     cleanup();
     ui = render(React.createElement(App));
     await waitFor(() => assert.ok(row(monday, 'sleep')));
-    assert.equal(row(monday, 'lunch'), null);
+    assert.equal(!!row(monday, 'lunch'), false);
     assert.ok(row('2026-12-15', 'lunch'));
     assert.match(row(monday, 'dinner')!.textContent!, /19:00/);
     assert.equal(localStorage.getItem(key), saved, 'viewing and skipping a plan leave the old records file untouched');
@@ -73,14 +73,14 @@ test('an open timetable rolls over on Monday in Seoul and a skipped occurrence s
     menuDelete('2026-12-15', 'dinner');
     choose('전체 삭제');
     choose('모두 삭제할게요');
-    await waitFor(() => assert.equal(row(monday, 'dinner'), null));
+    await waitFor(() => assert.equal(!!row(monday, 'dinner'), false));
     assert.equal(row('2026-12-15', 'dinner'), null);
     assert.ok(row('2026-12-15', 'lunch'));
     assert.equal(JSON.parse(localStorage.getItem(profileKey)!).daily.slots.dinner.on, false);
     fireEvent.click(await ui.findByRole('button', {name:'되돌리기'}));
     await waitFor(() => assert.match(row(monday, 'dinner')!.textContent!, /19:00/));
     assert.ok(row('2026-12-15', 'dinner'));
-    assert.equal(row(monday, 'lunch'), null);
+    assert.equal(!!row(monday, 'lunch'), false);
   } finally {
     cleanup();
     dom.window.close();
