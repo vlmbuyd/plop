@@ -448,3 +448,7 @@
 .chat-image span { display: block; line-height: 1.5; word-break: keep-all; }
 .chat-image > button.link { font-size: 20px; width: 28px; }
 .agent-form input[type=file][hidden] { display: none; }
+
+/* Reserve the avatar and gap while the only moving character is in the reply. */
+.agent .daru-identity > strong:only-child { min-height:28px; padding-inline:17.5px; }
+.agent-page button.daru-identity > strong:only-child { min-height:26px; padding-inline:16px; }

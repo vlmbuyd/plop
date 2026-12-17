@@ -502,7 +502,7 @@ export function AgentChat(props: Props) {
       <header className="agent-head" onPointerDown={props.onHeaderPointerDown}>
         <button type="button" id="daru-identity" className="daru-identity" aria-label="플롭 설정" title="플롭 설정" onClick={toggleSettings}
           aria-expanded={!!settingsOpen} aria-controls={settingsOpen?'daru-preferences':undefined}>
-          <Mascot className="greet" size={28} mood={dictation.state==='listening'?'listening':thinking?'thinking':'idle'} />
+          {!thinking && <Mascot size={28} mood={dictation.state==='listening'?'listening':'idle'} />}
           <strong>{persona.name} <Icon name="right" size={12}/></strong>
         </button>
         <button type="button" className="icon-button" aria-label="메시지 검색" title="메시지 검색 (⌘F)"

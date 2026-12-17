@@ -41,11 +41,17 @@ test('pending replies survive close and tab changes, with one save and live conf
     await waitFor(() => assert.equal(calls.length, count));
   };
   try {
+    const onlyPendingAvatar = () => {
+      assert.equal(ui.container.querySelector('.daru-identity .mascot'), null);
+      assert.equal(ui.getByLabelText('답을 준비하는 중').querySelectorAll('.mascot.is-thinking').length, 1);
+      assert.equal(ui.container.querySelectorAll('.mascot.is-thinking').length, 1);
+    };
     await ask(1);
+    onlyPendingAvatar();
     fireEvent.click(ui.getByRole('button', {name: '채팅 닫기'}));
     assert.equal(stops, 0);
     ui = mount(true);
-    assert.ok(ui.getByLabelText('답을 준비하는 중'));
+    onlyPendingAvatar();
     fireEvent.change(ui.getByLabelText('플롭에게 말하기'), {target: {value: '두 번째 요청'}});
     fireEvent.keyDown(ui.getByLabelText('플롭에게 말하기'), {key: 'Enter'});
     assert.equal(calls.length, 1);
@@ -56,6 +62,7 @@ test('pending replies survive close and tab changes, with one save and live conf
     ui = mount();
     assert.ok(ui.getByRole('button', {name: '되돌리기'}));
     assert.equal(ui.queryByLabelText('답을 준비하는 중'), null);
+    assert.ok(ui.container.querySelector('.daru-identity .mascot'));
     await ask(2);
     fireEvent.keyDown(ui.getByLabelText('플롭에게 말하기'), {key: 'Escape'});
     recordsRef.current = [{...blank(today()), title: '직접 추가'}];
