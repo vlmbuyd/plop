@@ -31,8 +31,8 @@ export function NextTask({items,profile,date,save}:{items:Item[];profile:Profile
   }
   return <aside className="next-task" aria-label="빈 시간 제안">
     <Mascot size={26}/><p>{item.priority==='높음'?'중요한 일부터 시작할까요?':'오늘 '+time+'부터 '+item.duration+'분이 비어요.'}<br/><strong>{item.title}</strong></p>
-    <div><button disabled={saving} onClick={accept}>{time}에 시작</button>
-    <button disabled={saving} onClick={()=>{skip([...skipped,item.id]);setError('');}}>{nextTask(items,profile,date,nowMinutes(),[...skipped,item.id])?'다음 제안':'나중에'}</button></div>
+    <div><button type="button" className="ghost" disabled={saving} onClick={accept}>{time}에 시작</button>
+    <button type="button" className="ghost" disabled={saving} onClick={()=>{skip([...skipped,item.id]);setError('');}}>{nextTask(items,profile,date,nowMinutes(),[...skipped,item.id])?'다음 제안':'나중에'}</button></div>
     {error&&<small>{error}</small>}
   </aside>;
 }
