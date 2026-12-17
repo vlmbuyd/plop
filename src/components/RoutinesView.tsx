@@ -1,4 +1,7 @@
 import React, {useState} from 'react';
+import {routineDraft} from '../routineDraft';
+import {usePersona} from '../persona';
+import {Mascot} from './Mascot';
 import {Select} from './Select';
 import {addDays, koreanTime, nowMinutes, today} from '../domain';
 import {ACTIONS, describeSchedule, nextRun, type Routine, type RoutineAction} from '../profile';
@@ -70,7 +73,7 @@ export function MorningSettings({morning, onMorningChange, onMorningOpen, compac
         : mode === 'first' ? '오전 5시 이후 플롭을 처음 사용할 때 하루 한 번 열려요.'
         : `매일 ${koreanTime(time)}에 한 번 열려요. 플롭을 더 늦게 켠 날에는 앱을 시작할 때 열려요.`}</p>
     </div>
-    {!compact && <p className="muted">채팅으로 받는 브리핑은 아래 ‘채팅 알림’에서 따로 설정해요.</p>}
+    {!compact && <p className="muted">채팅 알림은 아래에서 따로 설정해요.</p>}
   </section>;
 }
 
@@ -105,6 +108,10 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
   // Keep only the fields the person changed. A wake-time change or a toggle can
   // update the same reminder while this editor is open.
   const [editor, setEditor] = useState<{id: string; created?: Routine; changes: Partial<Routine>} | null>(null);
+  const persona=usePersona();
+  const [request,setRequest]=useState('');
+  const [notice,setNotice]=useState('');
+  const [manual,setManual]=useState(false);
   const selected = editor?.id;
   const base = editor?.created ?? profile.routines.find(r => r.id === selected);
   const draft = base && editor ? {...base, ...editor.changes} : null;
@@ -114,6 +121,14 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
   const toggle = (r: Routine, on: boolean) => void save(p => ({...p, routines: p.routines.map(x => x.id === r.id ? {...x, on} : x)}));
   const valid = !!draft && draft.title.trim() && (draft.repeat !== 'weekly' || (draft.days ?? []).length > 0) && (draft.repeat !== 'interval' || draft.time <= (draft.until ?? '22:00')) && (draft.action === 'upcoming' || draft.action === 'brief' || draft.action === 'backlog' || !!draft.text?.trim());
 
+  function propose(text:string) {
+    const result=routineDraft(text);
+    setRequest(text);
+    if(!result.changes){setNotice(result.error||'시간과 할 일을 함께 적어 주세요.');patch({title:''});return;}
+    patch(result.changes);
+    setNotice(result.notice||'');
+    setManual(false);
+  }
   async function commit() {
     if (!draft || !valid || !editor) return;
     const clean = {...draft, title: draft.title.trim()};
@@ -133,9 +148,9 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
         <header className="routines-head">
           <div>
             <h1>루틴</h1>
-            <p className="muted">매일 반복할 일정과 채팅 알림을 설정하세요.</p>
+            <p className="muted">자주 하는 일과 알림을 한곳에서 관리하세요.</p>
           </div>
-          <button type="button" className="primary small" disabled={!ready || saving} onClick={() => { const r = blankRoutine(); setEditor({id:r.id, created:r, changes:{}}); }}>
+          <button type="button" className="primary small" disabled={!ready || saving} onClick={() => { setManual(false);setRequest('');setNotice('');const r = blankRoutine(); setEditor({id:r.id, created:r, changes:{}}); }}>
             <Icon name="plus" size={15} /><span>새 루틴</span>
           </button>
         </header>
@@ -144,7 +159,7 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
         {ready && (
           <section className="daily-settings" aria-label="매일 반복할 일정">
             <h2>매일 반복할 일정</h2>
-            <p className="muted">오늘부터 일요일까지 시간표에 표시하고, 월요일마다 새 주의 일정을 채워요. 시간표에서 ‘매일’을 고르면 반복 시간을 바꿀 수 있어요.</p>
+            <p className="muted">켜 둔 일정은 시간표에만 표시돼요.</p>
             <ul className="routine-list">
               {dailyKeys.map(key => {
                 const slot = slots[key], label = dailyLabels[key];
@@ -197,6 +212,21 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
             <h2>{isNew ? '새 루틴' : '루틴 편집'}</h2>
             <button type="button" className="icon-button" aria-label="편집 닫기" onClick={() => setEditor(null)}><Icon name="close" size={16} /></button>
           </header>
+          {isNew && <div className="routine-guide">
+            <div><Mascot size={38}/><strong>{persona.name}</strong></div>
+            <p>어떤 루틴을 추가하고 싶으세요?</p>
+            <form onSubmit={e=>{e.preventDefault();propose(request);}}>
+              <input autoFocus aria-label="비서에게 루틴 요청" maxLength={240} placeholder="평일 오후 3시 스트레칭" value={request}
+                onChange={e=>{setRequest(e.target.value);if(!manual)patch({title:''});setNotice('');}} />
+              <button type="submit" className="ghost" disabled={!request.trim()}>미리보기</button>
+            </form>
+            {!request && ['평일 오전 9시 하루 브리핑','매일 저녁 8시 미완료 정리','2시간마다 물 마시기'].map(t=>
+              <button key={t} type="button" className="ghost small" onClick={()=>propose(t)}>{t}</button>)}
+            {notice && <p role="status">{notice}</p>}
+            {!manual && valid && <div className="routine-preview"><strong>{draft.title}</strong><p>{describeSchedule(draft)}</p><p>{ACTION_HINTS[draft.action]}</p></div>}
+            <button type="button" className="link" onClick={()=>setManual(!manual)}>{manual?'간단히 보기':'직접 설정'}</button>
+          </div>}
+          {(!isNew || manual) && <>
           <label className="re-field">이름
             <input value={draft.title} maxLength={80} placeholder="예) 매일 오늘 할 일 브리핑" autoFocus={isNew} onChange={e => set('title', e.target.value)} />
           </label>
@@ -252,13 +282,14 @@ export function RoutinesView({onRun, morning, onMorningChange, onMorningOpen}: P
             </label>
           )}
           </>}
-          <label className="inline"><input type="checkbox" checked={draft.notify} onChange={e => set('notify', e.target.checked)} />Mac 알림도 보내기</label>
+          </>}
+          {(!isNew||manual||valid) && <label className="inline"><input type="checkbox" checked={draft.notify} onChange={e => set('notify', e.target.checked)} />Mac 알림도 보내기</label>}
 
-          <footer>
+          {(!isNew||manual||valid) && <footer>
             {!isNew && <button type="button" className="danger ghost" disabled={saving} onClick={() => void remove()}>삭제</button>}
             <button type="button" className="ghost" disabled={!valid} onClick={() => draft && onRun(draft)}><Icon name="play" size={13} /><span>지금 실행해 보기</span></button>
             <button type="button" className="primary" disabled={saving || !valid} onClick={() => void commit()}>{isNew ? '추가' : '저장'}</button>
-          </footer>
+          </footer>}
         </aside>
       )}
     </div>

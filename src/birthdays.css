@@ -24,7 +24,7 @@
 .birthday-name { flex: 1; min-width: 0; }
 .birthday-entry { margin-block: 14px; }
 .birthdays [role=alert] { font-size: 13px; color: var(--warn-text); }
-.birthdays .primary { background: #96e2cb; color: #132f26; }
+.birthdays .primary { background: var(--now); color: #132f26; }
 @media (prefers-reduced-motion: no-preference) { .birthdays[open] { animation: rise-in .2s var(--ease-out); } }
 
 .y-cell[data-birthday] { border-bottom: 2px solid #f398bf; }

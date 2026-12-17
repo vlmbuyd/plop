@@ -37,3 +37,15 @@
 .repeat-delete button { padding: 8px 10px; font-size: 13px; border-radius: 9px; }
 .repeat-delete button:first-child { margin-right: auto; }
 .repeat-delete .danger { color: #ffaca2; background: #f3777015; }
+.routines .morning-settings {margin:0 0 24px;padding:0}
+.routines .routines-main {min-width:0}
+.routine-guide {display:grid;gap:10px;min-width:0}
+.routine-guide>div:first-child,.routine-guide form {display:flex;gap:8px;align-items:center}
+.routine-guide input {min-width:0;flex:1;padding:11px 9px}
+.routine-guide form button {flex:none}
+.routine-guide button {text-align:left;font-size:13px}
+.routine-guide p {line-height:1.6;font-size:14px;margin:0}
+.routine-preview {padding:15px;border-radius:12px;background:color-mix(in srgb,var(--now) 7%,transparent);overflow-wrap:anywhere}
+.routine-preview p {margin-top:5px;color:var(--muted);font-size:13px}
+.routines.has-editor .routine-editor {max-height:calc(100dvh - 100px);overflow:auto;min-width:0}
+@media(max-width:1100px){.routines.has-editor .routine-editor {grid-row:1;position:relative;max-height:none}}

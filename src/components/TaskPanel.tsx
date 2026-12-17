@@ -1,3 +1,4 @@
+import {occursOn,workItem,lastDay} from '../periodTask';
 import {canDateTask} from '../useDrag';
 import {DatePicker} from './SchedulePickers';
 import {Accordion} from './Accordion';
@@ -23,6 +24,7 @@ import {PendingReview, type ReviewProps} from './PendingReview';
 
 type Props = {
   collectionOnly?: boolean;
+  suggestion?: React.ReactNode;
   onSetDate?: (item: Item, date: string) => void;
   onMoveToDay?: (item: Item) => void;
   date: string;
@@ -49,7 +51,7 @@ type Props = {
   onDelete: (item: Item) => void;
 };
 
-const VIEWS: [PanelView, string, string][] = [['today', '날짜별 할 일', '날짜별'], ['upcoming', '다가오는 일정', '다가올 일'], ['backlog', '미완료', '미완료']];
+const VIEWS: [PanelView, string, string][] = [['today', '날짜별 할 일', '하루'], ['upcoming', '다가오는 일정', '다음 7일'], ['backlog', '미완료', '미완료']];
 /** 다가오는 일정 looks this many days ahead, starting tomorrow. */
 export const UPCOMING_DAYS = 7;
 
@@ -87,7 +89,7 @@ function Triage({rows, onCancel, onSave, busy}: {rows: Suggestion[]; onCancel: (
     try { if (await onSave(changes)) onCancel(); } finally { setSaving(false); }
   }
   return <section className="triage" aria-label="미완료 정리">
-    <header><h3>남은 일 {rows.length}개</h3><button type="button" className="link" onClick={onCancel}>닫기</button></header>
+    <header><h3>다시 계획하기</h3><button type="button" className="link" onClick={onCancel}>닫기</button></header>
     {!!slots.length && <button className="triage-pick" type="button" onClick={() => {
       const next = new Map(choices);
       const clear = slots.every(r => next.get(r.item.id) === 'schedule');
@@ -96,7 +98,7 @@ function Triage({rows, onCancel, onSave, busy}: {rows: Suggestion[]; onCancel: (
         else if (!next.has(item.id)) next.set(item.id, 'schedule');
       }
       choose(next);
-    }}>{slots.every(r => choices.get(r.item.id) === 'schedule') ? '시간 선택 취소' : '빈 시간 제안 ' + slots.length + '개 선택'}</button>}
+    }}>{slots.every(r => choices.get(r.item.id) === 'schedule') ? '시간 선택 취소' : '추천 시간 ' + slots.length + '개 모두 선택'}</button>}
     <ul>{rows.map(({item, reason, date, time}, i) => {
       const action = choices.get(item.id);
       const control = (key: Decision, label: string) => <button type="button" className={'triage-' + key}
@@ -107,16 +109,19 @@ function Triage({rows, onCancel, onSave, busy}: {rows: Suggestion[]; onCancel: (
           choose(next);
         }}>{label}</button>;
       return <li key={item.id} style={{animationDelay: Math.min(i * 38, 260) + 'ms'}} role="group" aria-label={item.title}>
-        <span>{dateLabel(item.date)} {item.time}</span><strong>{item.title}</strong>
+        <strong>{item.title}</strong>
         {reason && <p>{reason}</p>}
-        <div>{date && control('schedule', dateLabel(date) + ' ' + time)}
-          {control('done', '완료')}{!isDue(item) && !item.studyLog && control('memo', '메모로')}{control('remove', '삭제')}</div>
+        <div>{date && control('schedule', dateLabel(date) + ' ' + time + ' · ' + item.duration + '분')}
+          {control('done', '완료')}
+          <details open={action==='remove'||action==='memo'||undefined}><summary>더보기</summary>
+            {!isDue(item) && !item.studyLog && control('memo', '메모로')}{control('remove', '삭제')}
+          </details></div>
       </li>;
     })}</ul>
     <footer>
       {removing > 0 && <small role="alert">선택한 {removing}개가 일정에서 삭제돼요.</small>}
       <button className="primary" type="button" disabled={busy || saving || !changes.length} onClick={apply}>
-        {changes.length ? changes.length + '개 적용' : '정리할 방법을 골라 주세요'}</button>
+        {changes.length ? changes.length + '개 적용' : '옮길 시간을 선택하세요'}</button>
     </footer>
   </section>;
 }
@@ -141,7 +146,7 @@ export function TaskPanel(props: Props) {
     const late = unfinished(items, now).filter(x => !collectionOnly || !!x.date);
     return {
       // Open tasks come first, with finished tasks kept below.
-      today: items.filter(x => x.date === date && isPanelTask(x))
+      today: items.filter(x => occursOn(x,date) && isPanelTask(x) && workItem(x))
         .sort((a, b) => Number(a.done) - Number(b.done) || byTime(a, b)),
       // Brain-dump notes and tasks that slipped past their day wait here together.
       backlog: [...notes, ...late],
@@ -176,8 +181,8 @@ export function TaskPanel(props: Props) {
   const inCategory = (x: Item) => !category || categoryKey(x.category, palette) === category;
   const reviewRows = pending.filter(row => inCategory(row.item));
   const shown = lists[view].filter(x => !promoted.has(x.id) && inCategory(x));
-  const notesShown = view === 'backlog' ? shown.filter(x => collectionOnly ? !x.date : x.kind === 'note') : [];
-  const lateShown = view === 'backlog' ? shown.filter(x => collectionOnly ? !!x.date : x.kind !== 'note') : [];
+  const notesShown = view === 'backlog' ? shown.filter(x => !x.date) : [];
+  const lateShown = view === 'backlog' ? shown.filter(x => !!x.date) : [];
   const used = new Set([...lists[view], ...pending.map(row => row.item)].map(x => categoryKey(x.category, palette)));
   const present = Object.keys(palette).filter(c => used.has(c) || c === category);
   const switchView = (v: PanelView) => {
@@ -203,10 +208,10 @@ export function TaskPanel(props: Props) {
     view === 'upcoming' ? '앞으로 일주일 동안 특별한 일정이 없어요.' : '등록된 할 일이 없어요.';
   function row(x: Item) {
     const meta = x.kind === 'note' ? '' : view === 'backlog' ? (x.date ? daysLate(x.date, now) + '일 지남' : '날짜 미정')
-      : view === 'today' ? [x.time && x.time + '–' + endTime(x), isDue(x) && deadlineTime(x) && deadlineTime(x) + ' 마감'].filter(Boolean).join(' · ') || '시간 미정'
+      : view === 'today' && x.spanDays ? shortDate(x.date)+' – '+shortDate(lastDay(x)) : view === 'today' ? [x.time && x.time + '–' + endTime(x), isDue(x) && deadlineTime(x) && deadlineTime(x) + ' 마감'].filter(Boolean).join(' · ') || '시간 미정'
       : [dateLabel(x.date), deadlineTime(x)].filter(Boolean).join(' ');
     return <li key={x.id} className={'task' + (x.done ? ' is-done' : '') + (drag.view?.id === x.id ? ' is-drag-source' : '')} style={toneStyle(x, palette)}
-      onPointerDown={e => { if (removable(x) && !(e.target as HTMLElement).closest('input,.task-act')) drag.begin(e, x, 'move', 'panel'); }}
+      onPointerDown={e => { if (!x.spanDays && removable(x) && !(e.target as HTMLElement).closest('input,.task-act')) drag.begin(e, x, 'move', 'panel'); }}
       onContextMenu={e => {
         if (!removable(x)) return;
         e.preventDefault();
@@ -219,9 +224,9 @@ export function TaskPanel(props: Props) {
         <span className="task-name" title={x.title}><CategoryIcon item={x} />{x.title}</span>
         <span className="task-meta">{meta}<CategoryTag item={x} labels={categoryLabels} /><Flags item={x} /></span>
       </button>
-      {!collectionOnly && view === 'backlog' && !busy && props.onSetDate && canDateTask(x) &&
+      {!collectionOnly && view === 'backlog' && !busy && !x.spanDays && props.onSetDate && canDateTask(x) &&
         <span className="task-act pick-day" title="시간은 나중에 정하고 날짜만 선택">
-          <DatePicker label={x.title + ' 날짜'} value={now} onChange={day => props.onSetDate?.(x, day)} />
+          <DatePicker quick label={x.title + ' 날짜'} value="" onChange={day => day && props.onSetDate?.(x, day)} />
         </span>}
       {collectionOnly && canArrange(x) && <button type="button" className="icon-button task-act pool-add" aria-label={x.title + ' ' + shortDate(date) + '에 담기'} title={shortDate(date) + ' 할 일로 옮기기'} disabled={busy} onClick={() => props.onMoveToDay?.(x)}><Icon name="plus" size={15}/></button>}
     </li>;
@@ -247,7 +252,7 @@ export function TaskPanel(props: Props) {
       {VIEWS.map(([v, label, short]) => {
         const count = v === 'upcoming' ? upcomingCount : v === 'today' ? lists.today.filter(x => !x.done).length : lists[v].length;
         return <button type="button" role="tab" key={v} aria-selected={view === v} aria-label={label + (count > 0 ? ' ' + countLabel(count) : '')} onClick={() => switchView(v)}>
-          <span className="tab-label">{label}</span><span className="tab-short" aria-hidden="true">{short}</span>{count > 0 && <span className={'count' + (v === 'backlog' ? ' is-late' : '')}>{countLabel(count)}</span>}
+          <span className="tab-label">{short}</span><span className="tab-short" aria-hidden="true">{short}</span>{count > 0 && <span className={'count' + (v === 'backlog' ? ' is-late' : '')}>{countLabel(count)}</span>}
         </button>;
       })}
     </div>}
@@ -285,10 +290,9 @@ export function TaskPanel(props: Props) {
         {view === 'backlog' && lateShown.length > 0 && <button type="button" className="review-start" onClick={() => {
           setReview(suggestReview(props.items, props.profile, now, nowMinutes(), lateShown));
           if (scroll.current) scroll.current.scrollTop = 0;
-        }}><Icon name="spark" size={15} />미완료 정리<span>{lateShown.length}개</span></button>}
-        {view === 'backlog' && shown.length > 0 && <p className="capture-help">날짜 위에 놓으면 날짜만, 시간 칸에 놓으면 시간까지 정해져요.
-          <b> 패널 오른쪽 끝으로 끌어 놓으면 버려져요.</b></p>}
-        {view === 'today' && shown.some(x => !x.time && !x.done) && <p className="capture-help">시간표로 끌어 놓으면 시간이 정해져요.</p>}
+        }}><Icon name="spark" size={15} />빈 시간 찾기<span>{lateShown.length}개</span></button>}
+        {view === 'backlog' && shown.length > 0 && <p className="capture-help">날짜만 정하려면 달력을, 시간까지 정하려면 시간표를 이용하세요.</p>}
+        {view === 'today' && !category && props.suggestion}
         {view === 'upcoming' ? <>
           {idea?.date && <section className="memo-idea">
             <h3>{dateLabel(idea.date)} {idea.time}에 이 일은 어때요?</h3>

@@ -12,7 +12,7 @@
 .morning > header { justify-content: space-between; color: #c8cbd3; padding: 15px 20px 2px 26px; font-size: 13px; }
 .morning-progress { position: absolute; left: 50%; transform: translateX(-50%); gap: 5px; }
 .morning-progress i { width: 15px; height: 4px; background: #ffffff20; border-radius: 5px; transition: background .26s ease; }
-.morning-progress .lit { background: #81dac0; }
+.morning-progress .lit { background: var(--now); }
 .morning-body { min-height: 0; overflow: auto; padding: 12px 26px 8px; animation: brief-slide .32s var(--ease-out) both; }
 .morning-intro { gap: 16px; padding: 6px 0 21px; }
 .morning-face { flex: none; position: relative; }
@@ -22,7 +22,7 @@
 .morning p { color: #b6bbc6; font-size: 13.5px; line-height: 1.55; word-break: keep-all; }
 .morning section { padding: 14px 0 16px; border-top: 1px solid var(--line); }
 .morning section h3 { gap: 6px; font-size: 14px; font-weight: 620; margin-bottom: 7px; }
-.morning section h3 span { font-weight: 540; color: #8ddac3; }
+.morning section h3 span { font-weight: 540; color: var(--now); }
 .morning li { animation: brief-slide .38s var(--ease-out) both; }
 .morning li:nth-child(2) { animation-delay: .045s; }
 .morning li:nth-child(3) { animation-delay: .09s; }
@@ -31,7 +31,7 @@
 .morning li label.can-plan { cursor: pointer; }
 .morning .can-plan:hover { background: var(--surface-2); }
 .morning .can-plan:has(input:checked) { background: #6bbfae14; }
-.morning li label input { --chk: #8ddac3; }
+.morning li label input { --chk: var(--now); }
 .morning li label span { flex: 1; overflow-wrap: anywhere; }
 .morning li label b { padding: 2px 6px; border-radius: 6px; background: #efaf6520; color: #efc082; font-weight: 550; font-size: 11px; }
 .morning li time { font-variant-numeric: tabular-nums; color: #b7becb; font-size: 13px; }
@@ -43,7 +43,7 @@
 .morning > footer .ghost { border: 0; color: #c0c4ce; padding-inline: 8px; }
 .morning p.morning-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .morning p.morning-error { margin-top: 10px; white-space: pre-line; color: var(--warn-text); overflow-wrap: anywhere; }
-.agent .deadline-choices button:first-child { background: #66c5a91a; color: #a4e6d3; border-color: #74cdb24d; }
+.agent .deadline-choices button:first-child { background: #66c5a91a; color: var(--now); border-color: #74cdb24d; }
 @keyframes sunrise-in { from { opacity: 0; transform: translateY(18px) scale(.966); } to { opacity: 1; transform: none; } }
 @keyframes brief-sun { from { transform: translate(-9px,16px) scale(.65); opacity: .1; } to { transform: none; opacity: 1; } }
 @keyframes brief-hello { 0% { transform: translateY(6px) scale(.9); } 52% { transform: translateY(-4px) rotate(-6deg); } 100% { transform: none; } }
@@ -57,6 +57,6 @@
   .morning, .morning::backdrop, .morning *, .morning li { animation: none !important; transition: none !important; }
 }
 
-.morning input:focus-visible { outline-color: #8ddac3; }
+.morning input:focus-visible { outline-color: var(--now); }
 
 .morning-settings { padding: 12px 26px; }

@@ -1,8 +1,9 @@
+import {lastDay,spanLength} from '../periodTask';
 import {useImeEnter} from '../useImeEnter';
 import {Select} from './Select';
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  addDays, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
+  addDays, isBirthday, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
 import {Icon} from './Icon';
@@ -67,7 +68,7 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
   useEffect(() => { if (dailyNotice) titleRef.current?.focus(); }, [dailyNotice]);
 
   const set = <K extends keyof Item>(key: K, value: Item[K]) => {
-    setDraft(d => ({...d, [key]: value}));
+    setDraft(d => ({...d, [key]: value, ...((key==='date'&&!value || key==='time'&&value || key==='kind'&&value==='note') ? {spanDays:undefined} : {})}));
     setError('');
     if (key === 'date' || key === 'time') setWarnings([]);
     if (key === 'time') setDailyDraft(undefined);
@@ -201,7 +202,14 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
                 set('date', date);
                 if (!date) { set('time', ''); set('dueTime', undefined); }
               }} />
-              {draft.date && (draft.time ? <>
+              {draft.date && draft.spanDays ? <>
+                <span>–</span>
+                <DatePicker label="종료일" value={lastDay(draft)} onChange={end=>{
+                  if (end && (end<draft.date || spanLength(draft.date,end)>366)) { setError('시작일부터 366일 이내로 선택해 주세요.'); return; }
+                  set('spanDays',end && end!==draft.date ? spanLength(draft.date,end) : undefined);
+                }}/>
+                <button type="button" className="link" onClick={()=>set('spanDays',undefined)}>하루만</button>
+              </> : draft.date && (draft.time ? <>
                 <TimePicker label="시작" value={draft.time} onChange={v => set('time', v)} />
                 <span className="muted" aria-hidden="true">–</span>
                 <TimePicker label="종료" value={end} onChange={setEnd} />
@@ -209,8 +217,10 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
                   <Icon name="close" size={14} />
                 </button>
               </> : <button type="button" className="ghost small ed-time-add" onClick={() => set('time', '09:00')}><Icon name="plus" size={15} />시간 정하기</button>)}
+              {draft.date && !draft.time && !draft.spanDays && !repeating && !draft.routine && !draft.google && !isBirthday(draft) && draft.kind!=='note' && !isDue(draft) &&
+                <button type="button" className="ghost small" onClick={()=>set('spanDays',2)}>여러 날</button>}
             </div>
-            <RepeatOptions draft={draft} original={initial} items={items} value={repeat} onChange={setRepeat} />
+            {!draft.spanDays && <RepeatOptions draft={draft} original={initial} items={items} value={repeat} onChange={setRepeat} />}
           </div>
           <div className="ed-section">
             <div className="ed-heading">분류 {auto && <small>제목에 맞춰 골랐어요</small>}</div>
@@ -246,7 +256,7 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
           </div>
           <div className="ed-flags">
             <button type="button" aria-pressed={draft.priority === '높음'} onClick={() => set('priority', draft.priority === '높음' ? '보통' : '높음')}>중요</button>
-            {draft.kind !== 'note' && <button type="button" aria-pressed={isDue(draft)} title="제출·납부처럼 끝내야 하는 기한이 있을 때 켜세요. 행사나 기념일은 일정으로 남겨요." onClick={() => setDraft(d => ({...d, deadline: !isDue(d), dueTime: undefined}))}>마감</button>}
+            {draft.kind !== 'note' && !draft.spanDays && <button type="button" aria-pressed={isDue(draft)} title="제출·납부처럼 끝내야 하는 기한이 있을 때 켜세요. 행사나 기념일은 일정으로 남겨요." onClick={() => setDraft(d => ({...d, deadline: !isDue(d), dueTime: undefined}))}>마감</button>}
             <label className="month-choice">월간
               <Select aria-label="월간 표시" value={draft.monthly === undefined ? 'auto' : draft.monthly ? 'show' : 'hide'}
                 onChange={e => set('monthly', e.target.value === 'auto' ? undefined : e.target.value === 'show')}>

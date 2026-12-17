@@ -34,7 +34,7 @@
 .sp-grid button.outside { color: var(--faint); }
 .sp-grid > :is(:nth-child(7n+1), :nth-child(7n)):not(.outside, [aria-pressed=true], [aria-current=date]) { color: var(--weekend); }
 .sp-grid [aria-current=date] { box-shadow: inset 0 0 0 1px var(--now); }
-.sp-grid button[aria-pressed=true], .sp-bottom button.is-accent { color: #171925; background: #bdcbff; font-weight: 620; }
+.sp-grid button[aria-pressed=true], .sp-bottom button.is-accent { color: #171925; background: var(--now); font-weight: 620; }
 .sp-bottom { padding-top: 8px; margin-top: 9px; border-top: 1px solid var(--line); }
 .sp-bottom button { padding: 5px 9px; font-size: 12px; }
 .sp-time { width: min(184px, calc(100vw - 38px)); }
@@ -43,7 +43,9 @@
 .sp-dial { display: grid; text-align: center; font-size: 11px; color: var(--muted); }
 .sp-dial > button, .sp-dial > div { height: 28px; display: grid; place-items: center; font-size: 15px; }
 .sp-dial button:nth-child(2), .sp-dial button:last-child { color: #848a98; }
-.sp-dial > div { color: #e1e7ff; font-weight: 650; background: #93a3ee29; border-radius: 8px; }
+.sp-dial > div { color: #e1e7ff; font-weight: 650; background: color-mix(in srgb, var(--now) 16.1%, transparent); border-radius: 8px; }
 .sp-quarters { display: flex; gap: 4px; margin-top: 5px; }
 .sp-quarters button { flex: 1; padding-block: 5px; font-size: 11.5px; background: var(--surface-2); }
-.sp-quarters button[aria-pressed=true] { color: #dce4ff; background: #93a3ee29; }
+.sp-quarters button[aria-pressed=true] { color: #dce4ff; background: color-mix(in srgb, var(--now) 16.1%, transparent); }
+.sp-bottom button {white-space:nowrap;flex:none}
+.pick-hint {display:block;padding:4px 7px 8px;font-size:13px;color:var(--muted)}

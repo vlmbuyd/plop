@@ -93,3 +93,11 @@
 @media (max-height: 675px) {
   .tl-lane { --lane-line: 23px; }
 }
+.period-strip {display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);padding-right:var(--sbw,0);border-bottom:1px solid var(--line);flex:none}
+.period-strip>span {text-align:center;padding:7px 0;color:var(--muted);font-size:12px}
+.period-strip>div {display:grid;gap:3px 0;padding:3px 0;max-height:96px;overflow:auto;scrollbar-width:none}
+.period-ticket {display:flex;margin-inline:2px;min-width:0;background:var(--c-bg);color:var(--c-fg);border-left:3px solid var(--c-bd);border-radius:7px}
+.period-ticket.is-done {opacity:.58}
+.period-ticket button {min-width:0;flex:1;padding:4px 8px;border:none;background:transparent;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;color:inherit}
+.period-ticket .period-grip {cursor:ew-resize;touch-action:none;flex:0 0 24px;opacity:.72}
+.period-ticket .period-grip:hover {background:#ffffff18}

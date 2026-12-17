@@ -118,6 +118,7 @@ export function shiftReview(scope: Scope, anchor: string, direction: number, now
 }
 
 export type Highlight = {
+  examples?:string[];
   title:string; category:string; date:string; done:number; timed:number; logged:number; rank:number;
   days:Set<string>; lastDate:string;
 };
@@ -178,6 +179,7 @@ export function retrospective(items: Item[], dates: string[], now = today(), pal
     titles.set(key, seen);
     // One title keeps its full name; several become their shared theme.
     row.title = seen.size > 1 ? JSON.parse(key)[1] : title;
+    if (seen.size>1) row.examples=[...seen.keys()].slice(0,3);
     row.days.add(date);
     if (row.date > date) row.date = date;
     if (row.lastDate < date) row.lastDate = date;
@@ -400,17 +402,22 @@ export function activityTitle(title: string) {
 export function narrativeRecap(current: ReturnType<typeof retrospective>) {
   const rows = current.highlights;
   if (!rows.length) return ['아직 이 기간에 완료한 활동이 없어요.'];
-  const repeated = rows.filter(x=>x.days.size>1);
-  const lead = repeated[0] || rows[0];
-  const title = activityTitle(lead.title);
-  const lines: string[] = [];
-  if (repeated.length) lines.push(`‘${title}’을 여러 날에 걸쳐 했어요.`);
-  else if (rows.length===1) lines.push(`‘${title}’을 마쳤어요.`);
-  else {
-    const areas = new Set(rows.map(x=>x.category));
-    lines.push(areas.size>2 ? `‘${title}’을 비롯해 서로 다른 분야의 일을 했어요. 한 가지 일에만 머무르지 않고 여러 관심사를 함께 다룬 시기였네요.` : `‘${title}’을 비롯한 활동을 마쳤어요.`);
-  }
-  const milestone = rows.find(x=>x!==lead&&/수료|졸업|출시|합격|전시|여행/.test(x.title));
-  if (milestone) lines.push(/수료|졸업/.test(milestone.title) ? `‘${activityTitle(milestone.title)}’도 있었어요. 진행하던 과정을 마무리한 시기이기도 하네요.` : `그 사이 ‘${activityTitle(milestone.title)}’도 있었어요.`);
+  const [lead] = rows;
+  const lines:string[]=[];
+  const name = (x: typeof lead) => activityTitle(x.title).replace(/\s+(?:마감|완료)$/,'');
+  const focus = name(lead);
+  const samples = (lead.examples || []).map(activityTitle).map(t=>t.startsWith(focus+' ')?t.slice(focus.length+1):t);
+  if(samples.length>1) {
+    lines.push(`‘${focus}’에선 ${samples[0]}부터 ${samples.at(-1)}까지 ${lead.days.size>1?'여러 날에 걸쳐 ':''}진행했어요.`);
+  } else if(lead.days.size>1) lines.push(`‘${focus}’에 여러 날을 들였어요.`);
+  else if(lead.logged && rows.every(x=>x.logged<=lead.logged)) lines.push(`공부한 시간은 ‘${focus}’에 가장 많이 쓰셨어요.`);
+  else if(lead.timed && rows.every(x=>x.timed<=lead.timed)) lines.push(`완료한 일정 가운데 ‘${focus}’에 가장 긴 시간을 잡아 두셨어요.`);
+  else lines.push(`‘${focus}’ 작업을 마쳤어요.`);
+  const later=rows.find(x=>x!==lead && x.date>lead.lastDate && x.days.size>1);
+  const parallel=rows.find(x=>x!==lead && x.days.size>1 && [...x.days].some(d=>lead.days.has(d)));
+  if(later) lines.push(`그 뒤에는 ‘${name(later)}’에 꾸준히 시간을 내셨어요.`);
+  else if(parallel) lines.push(`같은 날 ‘${name(parallel)}’도 함께 진행하곤 했어요.`);
+  const moment=rows.find(x=>x!==lead && x!==(later||parallel) && /수료|졸업|출시|합격|전시|여행|공연|영화|커피챗|발표|면접|이사/.test(x.title));
+  if(moment) lines.push(`${moment.date>lead.lastDate?'그 이후에는':moment.lastDate<lead.date?'그에 앞서':'그 사이에'} ‘${name(moment)}’도 있었어요.`);
   return lines;
 }

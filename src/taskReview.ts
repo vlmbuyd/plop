@@ -1,5 +1,5 @@
 import {addDays, isDue, minutes, type Item} from './domain';
-import {isDaily, routineIcon} from './daily';
+import {lastDay,workItem} from './periodTask';
 import {firstGap, reservations} from './morningPlan';
 import {urgency} from './rules';
 import type {Profile} from './profile';
@@ -10,8 +10,7 @@ export type Revision = Suggestion & {action: Decision};
 const nameKey = (x: Item) => x.title.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
 export function unfinished(items: Item[], day: string) {
-  return items.filter(x => !x.done && x.kind === 'task' && (!x.date || x.date < day) &&
-    !isDaily(x) && !routineIcon(x) && !x.google && (!x.routine || !!x.seriesId))
+  return items.filter(x => !x.done && workItem(x) && (!x.date || lastDay(x) < day) && !x.google)
     .sort((a, b) => urgency(b, day) - urgency(a, day) || (a.date || '9999').localeCompare(b.date || '9999'));
 }
 
@@ -38,6 +37,7 @@ export function suggestReview(items: Item[], profile: Profile, day: string, minu
     if (item.date && (finished.get(key) ?? '') >= item.date)
       return {item, reason: '같은 이름으로 끝낸 일이 있어요. 이 일도 마치셨나요?'};
     if (planned.has(key)) return {item, reason: '같은 이름의 일정이 잡혀 있어요. 중복인지 확인해 보세요.'};
+    if (item.spanDays) return {item,reason:'기간이 끝났어요. 완료 여부를 확인해 주세요.'};
     if (isDue(item)) return {item, reason: '마감이 지난 일은 진행 상황을 먼저 확인해 주세요.'};
     for (const {date, busy} of slots) {
       const time = firstGap(busy, {item, notBefore: date === day ? Math.max(540, minute + 1) : 540, finishBy: 1260});
@@ -67,7 +67,7 @@ export function applyReview(items: Item[], profile: Profile, day: string, minute
       case 'remove': break;
       case 'done': next.push({...updated, done: true}); break;
       case 'memo':
-        next.push({...updated, kind: 'note', date: '', time: '', deadline: false, dueTime: undefined});
+        next.push({...updated, kind: 'note', spanDays: undefined, date: '', time: '', deadline: false, dueTime: undefined});
         break;
       case 'schedule': {
         const date = change.date ?? '', time = change.time ?? '';

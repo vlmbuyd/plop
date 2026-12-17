@@ -13,7 +13,7 @@ export type Mood = 'idle' | 'thinking' | 'happy' | 'listening';
 export type MascotTint = {top: string; bottom: string};
 export const MASCOT_TINTS = {
   mint: {top: '#7fe0c4', bottom: '#4fb79b'},
-  peach: {top: '#ffc29e', bottom: '#e89470'},
+  peach: {top: '#ffb464', bottom: '#f4793d'},
   sky: {top: '#9cc8ff', bottom: '#6b9be6'},
   lilac: {top: '#cdb2f7', bottom: '#a184dc'},
 } satisfies Record<string, MascotTint>;
@@ -38,7 +38,7 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
   const shape = chosenShape || persona.shape;
   const material = chosenMaterial || persona.material;
   const body = shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
-    : shape === 'drop' ? <path d="M33 5C29 16 10 26 10 40a22 22 0 0 0 44 0C54 26 39 20 33 5Z"/>
+    : shape === 'drop' ? <path d="M6 40C6 29 15 25 12 16Q10 8 19 13L26 18Q29 19 32 13C40 -2 48 4 45 13Q41 23 49 23C63 24 59 30 57 35C64 56 41 59 31 59C16 59 6 53 6 40Z"/>
     : <path d="M9 29C9 13 24 10 37 13s20 13 19 27S40 58 25 55 7 43 9 29Z"/>;
   const id = React.useId().replace(/:/g, '');
   const e = EYES[mood];
@@ -50,17 +50,26 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <stop offset="1" stopColor={tint.bottom} />
         </linearGradient>
         <clipPath id={`${id}clip`}>{body}</clipPath>
-        <radialGradient id={`${id}shine`} cx=".3" cy=".18" r=".85"><stop stopColor="white" stopOpacity=".8"/><stop offset=".4" stopColor="white" stopOpacity=".05"/><stop offset="1" stopColor={tint.bottom} stopOpacity=".6"/></radialGradient>
-        <pattern id={`${id}grain`} width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="white" opacity=".13"/><circle cx="3" cy="3" r=".45" fill="#17382d" opacity=".1"/></pattern>
+        <radialGradient id={id+'shine'} cx=".38" cy=".31" r=".72">
+          <stop stopColor="white" stopOpacity=".5"/>
+          <stop offset=".5" stopColor="white" stopOpacity=".05"/>
+          <stop offset=".84" stopColor="#32172d" stopOpacity=".22"/>
+          <stop offset="1" stopColor="white" stopOpacity=".38"/>
+        </radialGradient>
       </defs>
       <g className="mascot-body">
-        <g fill={`url(#${id}b)`}>
-          {body}
+        <g fill={`url(#${id}b)`}>{body}</g>
+        <g clipPath={`url(#${id}clip)`}>
+          {material === 'glass' && <>
+            <rect width="64" height="64" fill={`url(#${id}shine)`}/>
+            <path d="M17 25Q19 22 22 22" stroke="white" strokeWidth="3.6" strokeLinecap="round" opacity=".74"/>
+            <circle cx="15" cy="30" r="1.3" fill="white" opacity=".74"/>
+          </>}
+          {material === 'clay' && <g fill="none" stroke="white">
+            {[0,1,2].map(i=><ellipse key={i} cx="30" cy="62" rx={18+i*10} ry={9+i*5} strokeWidth="2.6" opacity={.54-i*.12}/>)}
+          </g>}
+          {size>=32 && [19,45].map(cx=><ellipse key={cx} cx={cx} cy="39" rx="4" ry="2.3" fill="#ff867d" opacity=".55"/>)}
         </g>
-        {material !== 'soft' && <g clipPath={`url(#${id}clip)`}>
-          <rect width="64" height="64" fill={material === 'glass' ? `url(#${id}shine)` : `url(#${id}grain)`}/>
-          {material === 'glass' && <><ellipse cx="24" cy="20" rx="9" ry="4" fill="white" opacity=".32" transform="rotate(-30 24 20)"/><path d="M46 46q-7 9-18 7" fill="none" stroke="white" strokeOpacity=".32" strokeWidth="2" strokeLinecap="round"/></>}
-        </g>}
         <g className="mascot-eyes" fill="#14211d" transform={`translate(${e.dx} ${e.dy})`}>
           <g className="mascot-gaze">
             <rect className="mascot-eye" x="24" y={31.5 - e.h / 2} width="4.4" height={e.h} rx="2.2" transform="rotate(-6 26.2 31.5)" />

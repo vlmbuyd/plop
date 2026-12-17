@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {addDays, categoryKey, categoryLabel, mondayOf, shortDate, today, weekdayName, type Item, type CategoryColors, type CategoryLabels} from '../domain';
-import {isDaily, routineIcon} from '../daily';
+import {lastDay,occursOn,workItem} from '../periodTask';
 import {useImeEnter} from '../useImeEnter';
 import {Flags, toneStyle} from './cards';
 import {Icon} from './Icon';
@@ -13,10 +13,10 @@ import type {Drag} from '../useDrag';
 
 export type ListScope = 'day' | 'week';
 export function listRecords(items: Item[], date: string, scope: ListScope) {
-  return items.filter(x => scope === 'day' ? x.date === date : x.date >= mondayOf(date) && x.date <= addDays(mondayOf(date),6))
+  return items.filter(x => scope === 'day' ? occursOn(x,date) : lastDay(x) >= mondayOf(date) && x.date <= addDays(mondayOf(date),6))
     .sort((a,b) => a.date.localeCompare(b.date) || compareListItems(a,b));
 }
-const routine = (x: Item) => !!(x.routine || isDaily(x) || routineIcon(x));
+
 
 type Props = {
   scope?: ListScope;
@@ -38,6 +38,8 @@ export function TaskListView({scope='day',onScope,date,items,palette,labels,read
   const week = Array.from({length:7},(_,i)=>addDays(mondayOf(date),i));
   useEffect(() => {
     setMessage('');
+  },[date]);
+  useEffect(()=>{
     if (content.current) content.current.scrollTop = 0;
   }, [scope]);
   async function capture() {
@@ -65,20 +67,20 @@ export function TaskListView({scope='day',onScope,date,items,palette,labels,read
     onPointerDown={e=>{if(ready&&canArrange(x)&&!(e.target as HTMLElement).closest('input,.list-task-edit'))drag?.begin(e,x,'move','list');}}>
     <input type="checkbox" checked={x.done} disabled={!ready||x.google?.readOnly} aria-label={x.title+' 완료'} onChange={()=>onToggle(x)}/>
     <button type="button" className="list-task-title" onClick={()=>onOpen(x)}><span>{x.title}</span>
-      <small><i className="list-category-dot"/>{categoryLabel(categoryKey(x.category,palette),labels)}{x.time&&<span>{x.time}</span>}<Flags item={x}/>{x.google?.readOnly&&' 읽기 전용'}</small>
+      <small><i className="list-category-dot"/>{categoryLabel(categoryKey(x.category,palette),labels)}{x.spanDays&&<span>{shortDate(x.date)}–{shortDate(lastDay(x))}</span>}{x.time&&<span>{x.time}</span>}<Flags item={x}/>{x.google?.readOnly&&' 읽기 전용'}</small>
     </button>
     {canArrange(x)&&<button type="button" className="list-grip" aria-label={x.title+' 이동'} title="끌어서 순서와 날짜 바꾸기 · 방향키로도 이동" disabled={!ready} onKeyDown={e=>keyboardMove(e,x)}><span aria-hidden="true">⠿</span></button>}
     <button type="button" className="icon-button list-task-edit" aria-label={x.title+' 수정'} onClick={()=>onOpen(x)}><Icon name="right" size={14}/></button>
   </li>;
   function dayRows(d: string) {
-    const rows=listRecords(items,d,'day'), regular=rows.filter(x=>!routine(x));
-    const open=regular.filter(x=>!x.done), done=regular.filter(x=>x.done), daily=rows.filter(routine);
+    const regular=listRecords(items,d,'day').filter(workItem);
+    const open=regular.filter(x=>!x.done), done=regular.filter(x=>x.done);
     return <>
       <h3 className="list-section-label">할 일 <small>{open.length}</small></h3>
       <ul className="list-open-tasks">{open.map(row)}</ul>
       {!open.length&&<p className="list-empty">{done.length?'할 일을 모두 마쳤어요.':'할 일을 추가하거나 여기로 끌어 놓으세요.'}</p>}
       {!!done.length&&<Accordion title="완료한 일" count={done.length}><ul>{done.map(row)}</ul></Accordion>}
-      {!!daily.length&&<Accordion title="매일 하는 일" count={daily.length}><ul>{daily.map(row)}</ul></Accordion>}
+
     </>;
   }
   return <section className={'task-page'+(scope==='week'?' is-week-board':'')} aria-label="할 일 목록">
@@ -87,7 +89,7 @@ export function TaskListView({scope='day',onScope,date,items,palette,labels,read
     <div ref={content} className="task-list-scroll" data-list-scroll="" role="region" tabIndex={0} aria-label={scope==='day'?'하루 목록':'주간 보드'}>
       <div className="task-page-inner">
         {scope==='day'?<nav className="list-week" aria-label="목록 날짜 선택">{week.map(d=><button type="button" key={d} data-list-date={d} aria-pressed={d===date} aria-label={d+' 할 일'} className={d===today()?'is-today':''} onClick={()=>onDate(d)}>
-          <span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong><i aria-hidden="true" className={items.some(x=>x.date===d&&!x.done)?'has-items':''}/>
+          <span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong><i aria-hidden="true" className={items.some(x=>occursOn(x,d)&&workItem(x)&&!x.done)?'has-items':''}/>
         </button>)}</nav>:null}
         <form className="list-capture plop-drop" onSubmit={e=>{e.preventDefault();void capture();}}>
           <PlopRipple signal={ripple.signal}/><span className="plop-drop-dot" aria-hidden="true"/>
@@ -96,8 +98,8 @@ export function TaskListView({scope='day',onScope,date,items,palette,labels,read
           <button type="submit" className="icon-button" aria-label="목록에 담기" disabled={!ready||!text.trim()||working}><Icon name="send" size={17}/></button>
         </form>
         <div className="list-feedback" role="status">{message}</div>
-        {scope==='week'?<div className="week-board" aria-label="이번 주 할 일 보드">{week.map(d=><section className={'week-card'+(d===today()?' is-today':'')+(d===date?' is-selected':'')} data-list-date={d} key={d} aria-label={d+' 보드'}>
-          <header><button type="button" className="week-card-date" aria-pressed={d===date} onClick={()=>onDate(d)}><span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong>{d===today()&&<small>오늘</small>}</button><button type="button" className="icon-button" aria-label={d+'에 할 일 담기'} onClick={()=>{onDate(d);input.current?.focus();}}>+</button></header>
+        {scope==='week'?<div className="week-board" aria-label="이번 주 할 일 보드">{week.map(d=><section className={'week-card'+(d===today()?' is-today':'')} data-list-date={d} key={d} aria-label={d+' 보드'}>
+          <header><button type="button" className="week-card-date" aria-current={d===today()?'date':undefined} aria-pressed={d===date} onClick={()=>onDate(d)}><span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong>{d===today()&&<small>오늘</small>}</button><button type="button" className="icon-button" aria-label={d+'에 할 일 담기'} onClick={()=>{onDate(d);input.current?.focus();}}>+</button></header>
           {dayRows(d)}
         </section>)}</div>:<div className="list-day-content" data-list-date={date}>{dayRows(date)}</div>}
       </div>

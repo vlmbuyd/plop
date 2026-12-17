@@ -5,7 +5,7 @@
 .stats .stats-controls .seg-group { margin-right: 7px; }
 .stats .stats-controls .seg-group button { padding-inline: 15px; }
 .stats .rv-date { width: 139px; min-height: 32px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.stats .rv { --mint: #9edcc9; display: grid; gap: 14px; margin-top: 20px; min-width: 0; }
+.stats .rv { --mint: var(--now); display: grid; gap: 14px; margin-top: 20px; min-width: 0; }
 .rv h2 { font-size: 15px; font-weight: 620; letter-spacing: -.2px; }
 .rv-overview, .rv-sections > section {
   min-width: 0; padding: 22px 24px; border-radius: 17px;
@@ -94,7 +94,7 @@
 .period-options.is-week { grid-template-columns: repeat(auto-fit,minmax(144px,1fr)); }
 .period-options button { border: 1px solid transparent; border-radius: 10px; background: #ffffff08; padding: 8px 2px; font-size: 13px; color: var(--muted); }
 .period-options button:hover:enabled { background: #ffffff14; color: var(--text); }
-.period-options button[aria-pressed=true] { background: #75e1be19; color: #99e4cd; border-color: #75e1be55; }
+.period-options button[aria-pressed=true] { background: color-mix(in srgb, var(--now) 9.8%, transparent); color: #99e4cd; border-color: color-mix(in srgb, var(--now) 33.3%, transparent); }
 .period-options small { display: block; font-size: 11px; margin-top: 4px; }
 .rv-themes li { max-width: 100%; overflow-wrap: anywhere; }
 .rv-themes small { white-space: nowrap; }

@@ -16,6 +16,7 @@ export type Item = {
   updatedAt: string;
   /** User-defined order within a day's list, independent of timetable time. */
   listOrder?: number;
+  spanDays?: number;
   category?: string;
   color?: string;
   google?: {id: string; etag: string; account: string; readOnly?: boolean};
@@ -275,6 +276,7 @@ export function validate(items: unknown): asserts items is Item[] {
   if (items.length > 10000) throw Error('플롭에 저장할 수 있는 일정은 최대 10,000건이에요.');
   const ids = new Set();
   for (const x of items) {
+    if (x?.spanDays !== undefined && (!Number.isInteger(x.spanDays) || x.spanDays < 2 || x.spanDays > 366 || !x.date || x.time || x.kind === 'note')) throw Error('기간은 시간 없이 2일부터 366일까지 지정해 주세요.');
     if (x?.listOrder !== undefined && (!Number.isSafeInteger(x.listOrder) || x.listOrder < 0)) throw Error('할 일 순서를 확인해 주세요.');
     if (x?.google !== undefined && (!x.google || typeof x.google.id !== 'string' || !x.google.id ||
       typeof x.google.account !== 'string' || !x.google.account || typeof x.google.etag !== 'string'
@@ -337,6 +339,7 @@ export function changeTime(item: Item, mode: DragMode, date: string, minute: num
     if (minute + item.duration > 1440) throw Error('다음 날까지 이어지는 이동은 아직 지원하지 않아요.');
     if (minute < 0 || minute > 1425) throw Error('시작 시간을 확인해 주세요.');
     next.date = date;
+    delete next.spanDays;
     next.time = clock(minute);
   } else {
     if (!item.time || date !== item.date) throw Error('같은 날짜 안에서 조절해 주세요.');
@@ -463,7 +466,7 @@ export function monthDates(month: string) {
 export function inMonthView(x: Item) {
   if (x.monthly !== undefined) return x.monthly;
   if (x.kind === 'note') return false;
-  if (x.priority === '높음' || isDue(x)) return true;
+  if (x.spanDays || x.priority === '높음' || isDue(x)) return true;
   const title = x.title.replace(/\s+/g, '');
   // Do not hide an appointment just because its title mentions a meal or sleep.
   if (/면접|발표|세미나|출시|배포|마감|제출|시험|약속|예약|생일|기념일|여행|항공|진료|검진|결혼식|공연|행사|워크숍|커피챗|회식|컨퍼런스|이사날/.test(title)) return true;

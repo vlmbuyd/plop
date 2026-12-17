@@ -1,3 +1,5 @@
+import {occasion} from '../periodTask';
+import {PeriodStrip} from './PeriodStrip';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {
   addDays, blank, changeTime, clock, deadlineTime, endTime, layoutDay, longDate, minutes, nowMinutes, shortDate, today, weekdayName,
@@ -128,7 +130,7 @@ function FoldControl({fold, onToggleFold, onFoldHours}: Pick<Props, 'fold' | 'on
  * The row above the hours keeps what must not be missed: deadlines, all-day events, birthdays and
  * tasks marked important. Ordinary tasks without a time wait in 오늘 할 일 on the panel instead.
  */
-export const inLane = (x: Item) => isDue(x) || (!x.time && (x.kind !== 'task' || x.priority === '높음' || isBirthday(x)));
+export const inLane = (x: Item) => isDue(x) || (!x.time && (x.kind !== 'task' || x.priority === '높음' || isBirthday(x) || occasion(x)));
 
 type LaneProps = Pick<Props, 'dates' | 'items' | 'palette' | 'busy' | 'ready' | 'drag' | 'onCreate' | 'onOpen' | 'onToggleDone'> & {
   due: boolean; days: string[]; currentDate: string; strip: React.CSSProperties;
@@ -144,6 +146,7 @@ function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy,
   const lane = due ? 'due' : 'task';
   const groups = new Map<string, Item[]>();
   for (const x of items) {
+    if (x.spanDays) continue;
     if (due ? !inLane(x) : x.time || isDue(x)) continue;
     const list = groups.get(x.date) ?? [];
     list.push(x);
@@ -231,8 +234,20 @@ export function Timeline(props: Props) {
   const [scrollbar, setScrollbar] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow({date: today(), minute: nowMinutes()}), 60000);
-    return () => window.clearInterval(timer);
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      setNow({date: today(), minute: nowMinutes()});
+      timer = window.setTimeout(refresh, 60000 - Date.now() % 60000);
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   // Open near the current time.
@@ -526,6 +541,7 @@ export function Timeline(props: Props) {
         </div>
         </div>
       </div>
+      <PeriodStrip items={items} dates={dates} palette={palette} busy={busy} open={props.onOpen} change={props.onNudge}/>
       <AllDayLane {...laneProps} due />
 
       <div className="tl-fold-dock">

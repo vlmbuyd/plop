@@ -38,9 +38,12 @@ export function MonthView({drag, month, anchor, items, palette, onAgenda, onCrea
   const dateRows = useMemo(() => {
     const byDate = new Map<string, Item[]>();
     for (const item of items) {
-      const rows = byDate.get(item.date) ?? [];
-      rows.push(item);
-      byDate.set(item.date, rows);
+      for(let i=0;i<(item.spanDays||1);i++){
+        const date=i?addDays(item.date,i):item.date;
+        const rows = byDate.get(date) ?? [];
+        rows.push(item);
+        byDate.set(date, rows);
+      }
     }
     for (const rows of byDate.values()) {
       rows.sort((a, b) => Number(a.done) - Number(b.done) || Number(isBirthday(b)) - Number(isBirthday(a)) || (a.time || '99').localeCompare(b.time || '99'));

@@ -1,3 +1,4 @@
+import {occasion,workItem} from '../periodTask';
 import {Accordion} from './Accordion';
 import {PlopRipple, usePlopRipple} from './PlopRipple';
 import React, {useEffect, useRef, useState} from 'react';
@@ -11,17 +12,17 @@ import {PendingReview,type ReviewProps} from './PendingReview';
 import type {Drag} from '../useDrag';
 
 /** A fixed event/deadline must never be redated by planning today's work. */
-export const canPlanItem = (x: Item, date: string) => !x.done && !x.google?.readOnly && !x.routine && !isDaily(x) && !routineIcon(x)
+export const canPlanItem = (x: Item, date: string) => !x.done && !occasion(x) && !x.spanDays && !x.google?.readOnly && !x.routine && !isDaily(x) && !routineIcon(x)
   && !isDue(x) && (x.kind==='task'||x.kind==='note') && (!x.date || x.date<=date);
-export function ChatPlanner({date,onDate,view,onView,focusSignal,items,palette,drag,review,onOpen,onToggle,onCapture,onBring,onCalendar,hidden,children}:{
-  review:ReviewProps;date:string;onDate:(d:string)=>void;view:'day'|'week';onView:(v:'day'|'week')=>void;focusSignal:number;
+export function ChatPlanner({suggestion,date,onDate,view,onView,focusSignal,items,palette,drag,review,onOpen,onToggle,onCapture,onBring,onCalendar,hidden,children}:{
+  suggestion?:React.ReactNode;review:ReviewProps;date:string;onDate:(d:string)=>void;view:'day'|'week';onView:(v:'day'|'week')=>void;focusSignal:number;
   items:Item[];palette:CategoryColors;drag:Drag;onOpen:(x:Item)=>void;onToggle:(x:Item)=>void;
   onCapture:(text:string)=>Promise<string>;onBring:(x:Item)=>Promise<boolean>;onCalendar:()=>void;hidden?:boolean;children:React.ReactNode;
 }) {
   const [draft,setDraft]=useState(''),[query,setQuery]=useState(''),[hint,setHint]=useState(''),[working,setWorking]=useState(false);
   const saving=useRef(false),input=useRef<HTMLInputElement>(null);
   useEffect(()=>{if(focusSignal&&!hidden)input.current?.focus({preventScroll:true});},[focusSignal,hidden]);
-  const tasks=items.filter(x=>x.date===date&&!x.time&&x.kind!=='note'&&!x.routine&&!isDaily(x)&&!routineIcon(x));
+  const tasks=items.filter(x=>x.date===date&&!x.time&&workItem(x)&&!isDue(x)&&!x.spanDays&&!x.routine);
   const open=tasks.filter(x=>!x.done),done=tasks.filter(x=>x.done);
   const pool=items.filter(x=>canPlanItem(x,date)&&(x.date!==date||x.kind==='note')&&x.title.toLowerCase().includes(query.toLowerCase()));
   const ripple=usePlopRipple();
@@ -55,9 +56,10 @@ export function ChatPlanner({date,onDate,view,onView,focusSignal,items,palette,d
           <button type="submit" className="icon-button" aria-label="계획에 담기" disabled={!draft.trim()||working}><Icon name="plus" size={16}/></button>
         </form>
         <div className="chat-plan-list">
-          <p className="chat-drop-hint" role="status">{drag.view?.returning?'놓으면 시간 미정으로 바뀌어요':hint||'시간표로 끌어 놓아 배치해 보세요.'}</p>
+          <p className="chat-drop-hint" role="status">{drag.view?.returning?'놓으면 시간 미정으로 바뀌어요':hint||(open.length?'시간을 정하려면 시간표로 끌어 놓으세요.':'')}</p>
+          {suggestion}
           <ul>{rows(open)}</ul>
-          {!open.length&&<p className="chat-tray-empty">생각나는 일을 던져 두세요.</p>}
+          {!open.length&&<p className="chat-tray-empty">시간을 정할 일이 없어요.</p>}
           <Accordion className="plan-disclosure" title="할 일 가져오기" count={pool.length}>
             <input type="search" aria-label="가져올 할 일 검색" placeholder="제목으로 찾기" value={query} onChange={e=>setQuery(e.target.value)}/>
             <ul className="chat-plan-pool">{pool.map(x=><li key={x.id}><div><span>{x.title}</span><small>{x.date||'날짜 미정'}</small></div>

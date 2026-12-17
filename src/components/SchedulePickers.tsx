@@ -3,8 +3,8 @@ import {addDays, clock, minutes, monthDates, monthShift, nowMinutes, rangeTitle,
 import {Icon} from './Icon';
 import {hapticStep} from '../haptics';
 
-type Props = {label: string; value: string; onChange: (value: string) => void};
-type PanelProps = {label: string; initial: string; choose: (next: string) => void};
+type Props = {quick?: boolean; label: string; value: string; onChange: (value: string) => void};
+type PanelProps = {quick?: boolean; label: string; initial: string; choose: (next: string) => void};
 const two = (n: number) => String(n).padStart(2, '0');
 const wrap = (n: number, limit: number) => (n % limit + limit) % limit;
 const isClock = (s: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s);
@@ -47,7 +47,7 @@ function shiftMonth(value: string, delta: number) {
   return month + '-' + two(Math.min(Number(last), Number(value.slice(-2))));
 }
 
-function Calendar({label, initial, choose}: PanelProps) {
+function Calendar({label, initial, choose, quick}: PanelProps) {
   const now = today();
   const [cursor, setCursor] = useState(initial || now);
   const month = cursor.slice(0, 7);
@@ -72,6 +72,7 @@ function Calendar({label, initial, choose}: PanelProps) {
     else turn(e.key === 'PageDown' ? 1 : -1);
   }
   return <div className="sp-calendar" ref={ref}>
+    {quick && <strong className="pick-hint">할 일을 옮길 날짜</strong>}
     <div className="sp-heading">
       <button type="button" aria-label="이전 달" onClick={() => turn(-1)}><Icon name="left" size={15} /></button>
       <strong aria-live="polite">{rangeTitle('month', cursor)}</strong>
@@ -85,7 +86,8 @@ function Calendar({label, initial, choose}: PanelProps) {
         onClick={() => choose(d)}>{Number(d.slice(-2))}</button>)}
     </div>
     <div className="sp-bottom">
-      <button type="button" onClick={() => choose('')}>{label} 지우기</button>
+      {quick ? <button type="button" onClick={()=>choose(addDays(now,1))}>내일</button> :
+        <button type="button" aria-label={label+' 지우기'} onClick={() => choose('')}>날짜 지우기</button>}
       <button type="button" className="is-accent" onClick={() => choose(now)}>오늘</button>
     </div>
   </div>;
@@ -136,7 +138,7 @@ function Time({initial, choose}: PanelProps) {
   </div>;
 }
 
-function Picker({label, value, onChange, date}: Props & {date: boolean}) {
+function Picker({label, value, onChange, date, quick}: Props & {date: boolean}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -224,7 +226,7 @@ function Picker({label, value, onChange, date}: Props & {date: boolean}) {
     </button>
     {open && <div ref={pop} popover={typeof HTMLElement.prototype.showPopover === 'function' ? 'manual' : undefined}
       id={id} className="schedule-pop" role="group" aria-label={label + ' 선택기'}>
-      <Panel initial={initial} label={label} choose={next => { set(next); close(); }} />
+      <Panel quick={quick} initial={initial} label={label} choose={next => { set(next); close(); }} />
     </div>}
   </span>;
 }

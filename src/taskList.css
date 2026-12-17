@@ -6,15 +6,15 @@
 .list-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:20px}
 .list-week button {position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;height:88px;flex-shrink:0;padding:12px 4px 7px;border:1px solid transparent;border-radius:16px;background:transparent;color:var(--muted)}
 .list-week button span {font-size:11px}.list-week strong {font-size:20px;font-weight:550}.list-week i {flex:none;width:4px;height:4px;border-radius:50%;background:transparent}.list-week i.has-items{background:var(--now);opacity:.6}
-.list-week button[aria-pressed=true] {background:#86dfc810;border-color:#86dfc832;color:var(--text)}
+.list-week button[aria-pressed=true] {background:color-mix(in srgb, var(--now) 6.3%, transparent);border-color:color-mix(in srgb, var(--now) 19.6%, transparent);color:var(--text)}
 .list-week .is-today strong{color:var(--now)}
-.list-capture{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#86dfc806;border:1px solid #86dfc837;border-radius:16px;min-height:56px}
+.list-capture{display:flex;align-items:center;gap:12px;padding:12px 16px;background:color-mix(in srgb, var(--now) 2.4%, transparent);border:1px solid color-mix(in srgb, var(--now) 21.6%, transparent);border-radius:16px;min-height:56px}
 .list-capture input{width:100%;min-width:0;padding:0;background:none;border:0;outline:none;font-size:14px;color:var(--text)}
-.list-capture:focus-within{border-color:#86dfc884;box-shadow:0 0 0 3px #86dfc809}
+.list-capture:focus-within{border-color:color-mix(in srgb, var(--now) 51.8%, transparent);box-shadow:0 0 0 3px color-mix(in srgb, var(--now) 3.5%, transparent)}
 .plop-drop{position:relative;overflow:hidden;isolation:isolate}.plop-drop>*:not(.plop-ripple){position:relative;z-index:1}
 .plop-drop-dot{width:7px;height:7px;border-radius:50%;background:var(--now);flex:none;opacity:.8}
 .plop-ripple{position:absolute;inset:0;pointer-events:none;z-index:0}
-.plop-ripple i{position:absolute;left:25px;top:50%;width:12px;height:12px;border:1px solid #86dfc890;border-radius:50%;animation:plop-concentric 950ms ease-out both;box-shadow:0 0 8px #86dfc818}
+.plop-ripple i{position:absolute;left:25px;top:50%;width:12px;height:12px;border:1px solid color-mix(in srgb, var(--now) 56.5%, transparent);border-radius:50%;animation:plop-concentric 950ms ease-out both;box-shadow:0 0 8px color-mix(in srgb, var(--now) 9.4%, transparent)}
 .plop-ripple i:nth-child(2){animation-delay:100ms}.plop-ripple i:nth-child(3){animation-delay:200ms}
 @keyframes plop-concentric{0%{transform:translate(-50%,-50%) scale(.5);opacity:.8}100%{transform:translate(-50%,-50%) scale(26);opacity:0}}
 .list-feedback {height:24px;padding-top:5px;font-size:11px;color:var(--muted)}
@@ -36,8 +36,8 @@
 .task-page.is-week-board .task-page-inner {max-width:1440px;padding-inline:24px}
 .week-board {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
 .week-card {position:relative;padding:14px 10px;min-height:215px;border:1px solid var(--line);border-radius:18px;background:#ffffff02}
-.week-card.is-selected {border-color:#86dfc850}
-.week-card.is-today {background:linear-gradient(150deg,#86dfc809,transparent 60%)}
+.week-card.is-today {border-color:color-mix(in srgb, var(--now) 47.8%, transparent)}
+.week-card.is-today {background:linear-gradient(150deg,color-mix(in srgb, var(--now) 3.5%, transparent),transparent 60%)}
 .week-card header {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-inline:4px}
 .week-card-date {display:flex;align-items:baseline;gap:8px;border:0;background:transparent;padding:0;color:var(--muted)}
 .week-card-date strong {font-size:20px;color:var(--text)}
@@ -57,7 +57,7 @@
 .list-grip {border:0;background:transparent;color:var(--faint);cursor:grab;padding:4px;flex:none;font-size:18px;opacity:0}
 .list-task:hover .list-grip,.list-grip:focus-visible {opacity:1}
 .list-task.is-drag-source {opacity:.28}
-[data-list-date][data-drop-here] {outline:1px solid #86dfc875;outline-offset:-1px;background-color:#86dfc809}
+[data-list-date][data-drop-here] {outline:1px solid color-mix(in srgb, var(--now) 45.9%, transparent);outline-offset:-1px;background-color:color-mix(in srgb, var(--now) 3.5%, transparent)}
 [data-list-date][data-drop-here]::after {content:'';position:absolute;top:var(--drop-y);left:8px;right:8px;height:2px;background:var(--now);pointer-events:none;border-radius:2px;z-index:3}
 .list-week [data-list-date][data-drop-here]::after {top:auto;bottom:4px}
 @media (pointer:coarse) {.list-grip{opacity:1}.list-task{touch-action:pan-y}}

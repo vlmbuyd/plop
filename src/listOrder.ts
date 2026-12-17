@@ -17,7 +17,7 @@ export function arrangeList(items: Item[], id: string, target: ListDrop): Item[]
     if (isDue(item) || item.kind === 'event' || item.studyLog || item.continuationOf || item.done)
       throw Error('기한과 기록이 있는 일은 날짜를 유지해 주세요.');
     if (!item.date && !item.time) return items;
-    return items.map(x => x.id === id ? {...x, date: '', time: '', listOrder: undefined, updatedAt: new Date().toISOString()} : x);
+    return items.map(x => x.id === id ? {...x, date: '', time: '', spanDays: undefined, listOrder: undefined, updatedAt: new Date().toISOString()} : x);
   }
   const peers = items.filter(x => x.id !== id && x.date === target.date && x.done === item.done && canArrange(x)).sort(compareListItems);
   const index = target.beforeId ? peers.findIndex(x => x.id === target.beforeId) : -1;

@@ -73,3 +73,5 @@
   border:0; border-radius:0; box-shadow:none;
 }
 @media (pointer:coarse) { .list-scope button { min-height:44px; } }
+.motion-tabs button[data-active=true] { color:var(--now); }
+.motion-tab-indicator { background:color-mix(in srgb,var(--now) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--now) 25%,transparent); }

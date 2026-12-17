@@ -43,7 +43,7 @@
 .gc-list label { padding: 10px 12px; }
 .gc-list li + li { border-top: 1px solid var(--line); }
 .gc-list label:hover { background: var(--surface-2); }
-.gc-list label:has(input:checked) { background: rgba(115, 146, 226, 0.1); }
+.gc-list label:has(input:checked) { background: color-mix(in srgb, var(--now) 10%, transparent); }
 .gc-list input[type=radio] { flex: none; margin: 0; accent-color: var(--focus); }
 .gc-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .gc-list small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

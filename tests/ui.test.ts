@@ -237,6 +237,7 @@ test('browser preview: agent chat, review, edit, keyboard move, complete, delete
   await waitFor(() => assert.equal(profile().routines.find((x: {id: string}) => x.id === 'morning-brief').on, false));
   fireEvent.click(ui.getByRole('button', {name: /새 루틴/}));
   const editor = ui.getByRole('complementary', {name: '새 루틴'});
+  fireEvent.click(within(editor).getByText('직접 설정'));
   fireEvent.change(within(editor).getByLabelText('이름'), {target: {value: '샘플 스트레칭'}});
   fireEvent.click(within(editor).getByRole('radio', {name: '요일 지정'}));
   fireEvent.change(within(editor).getByLabelText('알림 내용'), {target: {value: '일어나서 스트레칭'}});

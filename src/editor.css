@@ -55,7 +55,7 @@
 .editor .fields .study { flex-wrap: wrap; }
 .editor footer { margin-top: 20px; gap: 8px; }
 .editor footer button { border-radius: 11px; padding: 8px 16px; }
-.editor footer .primary { background: #96e2cb; color: #122a25; border-color: transparent; }
+.editor footer .primary { background: var(--now); color: #122a25; border-color: transparent; }
 .editor footer .primary:hover { background: #aaecd7; }
 .editor footer .primary:disabled { opacity: .45; }
 .editor .ed-top .round-check { border-color: color-mix(in srgb, var(--muted) 45%, transparent); }
