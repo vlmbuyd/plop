@@ -452,3 +452,34 @@
 /* Reserve the avatar and gap while the only moving character is in the reply. */
 .agent .daru-identity > strong:only-child { min-height:28px; padding-inline:17.5px; }
 .agent-page button.daru-identity > strong:only-child { min-height:26px; padding-inline:16px; }
+
+/* Keep the combined preview in sight while browsing individual options. */
+.daru-controls .persona-settings { display:block; padding-top:0; }
+.persona-preview {
+  position:relative; display:grid; justify-items:center; gap:8px; padding:12px 0 16px;
+  background:radial-gradient(ellipse 48% 68% at 50% 40%,color-mix(in srgb,var(--now) 13%,transparent),transparent);
+}
+.daru-preferences .persona-preview { position:sticky; top:54px; z-index:1; background-color:#1b1e24; }
+.persona-preview > .mascot { width:clamp(94px,18vh,152px); height:auto; }
+.persona-preview .persona-toggle,.persona-preview .persona-rename,.persona-name-edit {
+  display:inline-flex; align-items:center; gap:8px; background:#ffffff09;
+  border:1px solid #ffffff20; padding:6px 12px; border-radius:12px; height:34px;
+}
+.persona-preview .persona-toggle {position:absolute; right:0; top:12px; padding:5px 8px; height:28px; font-size:12px; color:var(--muted); gap:3px}
+.persona-toggle svg {transform:rotate(90deg)}
+.persona-toggle[aria-expanded=true] svg {transform:rotate(-90deg)}
+.persona-preview .persona-rename {max-width:95%; color:var(--text); font-size:14px}
+.persona-rename strong {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.persona-rename svg {color:var(--muted); flex:none}
+.persona-preview button:hover {background:#ffffff12; color:var(--now)}
+.persona-name-edit {width:min(220px,100%); padding:0 4px 0 10px; border-color:var(--now)}
+.persona-name-edit input {min-width:0; width:100%; margin:0; border:none; box-shadow:none; background:none; padding:0; font-size:14px}
+.persona-name-edit button {display:grid; place-items:center; background:none; border:0; border-radius:8px; color:var(--now); padding:6px}
+.persona-settings .persona-editor {padding:4px 0 2px}
+.persona-settings .persona-forms button {padding-block:6px; font-size:12px}
+.persona-forms .mascot-eye {animation:none}
+@media(max-height:540px){
+  .persona-preview > .mascot {width:80px}
+  .persona-preview {padding-block:4px 10px;gap:3px}
+}
+@media(max-height:380px){.daru-preferences .persona-preview{position:relative;top:auto}}

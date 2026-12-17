@@ -238,13 +238,53 @@ function Toggle({label, on, onChange, disabled}: {label: string; on: boolean; on
   );
 }
 
+function PersonaSettings() {
+  const persona=usePersona();
+  const [draft,edit]=useState<string|null>(null);
+  const [expanded,expand]=useState(true);
+  const [play,replay]=useState(0);
+  function commitName() {
+    const name=draft?.trim();
+    if (name && name!==persona.name) savePersona({...persona,name});
+    edit(null);
+  }
+  return <section className="persona-settings" aria-label="비서 꾸미기">
+    <div className="persona-preview">
+      <button className="persona-toggle" type="button" aria-expanded={expanded} aria-controls="persona-options"
+        onClick={()=>expand(!expanded)}>{expanded?'접기':'꾸미기'} <Icon name="right" size={13}/></button>
+      <Mascot key={play} className="greet" size={152}/>
+      {draft===null ?
+        <button type="button" className="persona-rename" aria-label={persona.name+' 이름 수정'} onClick={()=>edit(persona.name)}>
+          <strong>{persona.name}</strong>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 16 17 3l4 4-13 13-5 1zM14 6l4 4"/>
+          </svg>
+        </button> :
+        <div className="persona-name-edit">
+          <input autoFocus aria-label="비서의 이름" value={draft} maxLength={16} onFocus={e=>e.target.select()}
+            onBlur={commitName} onChange={e=>edit(e.target.value)} onKeyDown={e=>{
+              if(e.nativeEvent.isComposing)return;
+              if(e.key==='Escape'){e.preventDefault();e.stopPropagation();edit(null);}
+              if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}
+            }}/>
+          <button type="button" aria-label="이름 저장" onMouseDown={e=>e.preventDefault()} onClick={commitName}><Icon name="check" size={16}/></button>
+        </div>}
+    </div>
+    <div id="persona-options" hidden={!expanded}>
+      <PersonaEditor value={persona} hideName onChange={next=>{
+        if(next.shape!==persona.shape) replay(n=>n+1);
+        savePersona(next);
+      }}/>
+    </div>
+  </section>;
+}
+
 /** The chat panel edits the same profile and device settings as the full settings page. */
 export function DaruSettings({items,onClose,onNavigate}: {items:Item[];onClose?:()=>void;onNavigate?:(tab:SettingsTab)=>void}) {
   const close=useRef<HTMLButtonElement>(null);
   useEffect(()=>{close.current?.focus({preventScroll:true});},[]);
-  const persona = usePersona();
   const content=<>
-    <details className="daru-setting-detail persona-settings" open><summary><Mascot key={persona.shape} className="greet" size={80}/><span>{persona.name} 꾸미기</span></summary><PersonaEditor value={persona} onChange={savePersona}/></details>
+    <PersonaSettings/>
     <section className="daru-model-setting"><DefaultModel /></section>
     <ReplySettings compact />
     <details className="daru-setting-detail"><summary>플롭이 기억하는 내용</summary><MemoryField items={items} /></details>

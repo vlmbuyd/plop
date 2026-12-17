@@ -130,3 +130,20 @@ test('typing during an acknowledged sync keeps the newer edit without creating a
    assert.equal(workspaceStorage.getItem('plop.sync.conflict-backup'),null);
  } finally {stop();setWorkspaceScope('');dom.window.close();}
 });
+
+test('안경을 써도 모든 모양과 표정에서 눈 위치와 크기가 유지된다', async () => {
+  const {createElement}=await import('react');
+  const {renderToStaticMarkup}=await import('react-dom/server');
+  const {Mascot}=await import('../src/components/Mascot');
+  for (const shape of ['cloud','drop','pebble','mellow'] as const) {
+    for (const mood of ['idle','happy','thinking','listening'] as const) {
+      function eyes(accessory:'none'|'glasses') {
+        const svg=renderToStaticMarkup(createElement(Mascot,{shape,mood,accessory}));
+        const group=JSDOM.fragment(svg).querySelector('.mascot-eyes')!;
+        assert.equal(group.querySelectorAll('.mascot-eye').length,2);
+        return group.outerHTML;
+      }
+      assert.equal(eyes('glasses'),eyes('none'));
+    }
+  }
+});

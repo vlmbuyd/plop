@@ -52,11 +52,13 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
   const fluffy = cotton && size >= 40;
   const glasses = accessory === 'glasses';
   const eyeY = flat ? 34 : 31.5;
-  const spacing = flat ? 14 : glasses ? 10 : 8.25;
+  const spacing = flat ? 14 : 8.25;
   const eyes = [32 - spacing, 32 + spacing];
-  const radius = flat ? 9.1 : 7.8;
+  // The frames sit slightly outside the pupils so the bridge has room.
+  const frameOffset = flat ? 14 : 10.25;
+  const radius = flat ? 10 : 8.85;
   const e = EYES[mood];
-  const height = e.h * (flat ? .58 : glasses ? .8 : .92);
+  const height = e.h * (flat ? .58 : .92);
   const hatY = {drop: 15, cloud: 16, pebble: 19, mellow: 21}[shape];
   return (
     <svg className={`mascot is-${mood} is-${material} shape-${shape} ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
@@ -66,11 +68,20 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <stop offset="1" stopColor={tint.bottom} />
         </linearGradient>
         <clipPath id={`${id}clip`}>{body}</clipPath>
-        <radialGradient id={id+'shade'} cx=".35" cy=".23" r=".9">
-          <stop stopColor="#fff" stopOpacity=".36"/>
+        <radialGradient id={id+'shade'} cx=".34" cy=".24" r=".78">
+          <stop stopColor="#fff" stopOpacity=".6"/>
           <stop offset=".46" stopColor="white" stopOpacity="0"/>
-          <stop offset=".88" stopColor="#191021" stopOpacity=".2"/>
+          <stop offset=".88" stopColor="#191021" stopOpacity=".32"/>
           <stop offset="1" stopColor="#111426" stopOpacity=".16"/>
+        </radialGradient>
+        <radialGradient id={id+'glaze'}>
+          <stop stopColor="#fff" stopOpacity=".77"/>
+          <stop offset="1" stopColor="#fff" stopOpacity="0"/>
+        </radialGradient>
+        <radialGradient id={id+'cheek'}>
+          <stop stopColor="#ff8491" stopOpacity=".58"/>
+          <stop offset=".58" stopColor="#ff8491" stopOpacity=".4"/>
+          <stop offset="1" stopColor="#ff8491" stopOpacity="0"/>
         </radialGradient>
         <linearGradient id={id+'ink'} x2=".4" y2="1">
           <stop stopColor="#47484e"/><stop offset="1" stopColor="#121216"/>
@@ -92,14 +103,14 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
         <g clipPath={`url(#${id}clip)`} style={{isolation:'isolate'}}>
           <rect width="64" height="64" fill={matte ? tint.top : `url(#${id}b)`}/>
           {!matte && <image href={lighting} width="64" height="64" style={{mixBlendMode:'hard-light'}}
-            opacity={cotton ? .42 : .32}/>}
-          {fluffy && <image href="./textures/fibres.png" width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity=".25"/>}
-          {cotton && <rect width="64" height="64" fill={tint.top} opacity=".17"/>}
+            opacity={cotton ? .72 : .4}/>}
+          {fluffy && <image href="./textures/fibres.png" width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity=".48"/>}
+          {material==='glass' && <ellipse cx="23" cy={flat?22:18} rx="11" ry="4.5" transform={`rotate(-22 23 ${flat?22:18})`} fill={`url(#${id}glaze)`}/>}
           {material==='glass' && <rect width="64" height="64" fill={`url(#${id}shade)`}/>}
         </g>
         {(blush ?? persona.blush) && [flat?16:19,flat?48:45].map(cx=>
-          <ellipse key={cx} cx={cx} cy={eyeY+(glasses?10:7)} rx="4" ry="2.3" fill="#ff7982" opacity=".85"/>)}
-        <g className="mascot-eyes" fill={matte ? '#242429' : `url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
+          <ellipse key={cx} cx={cx} cy={eyeY+9.5} rx="4.8" ry="2.9" fill={`url(#${id}cheek)`}/>)}
+        <g className="mascot-eyes" fill={matte ? '#242429' : `url(#${id}ink)`} transform={`translate(${e.dx} ${e.dy})`}>
           <g className="mascot-gaze">
             {eyes.map(cx=><g key={cx} className="mascot-eye">
               {!matte && <ellipse cx={cx+.12} cy={eyeY+.32} rx="3.7" ry={height*.69} fill={`url(#${id}seat)`} opacity=".52"/>}
@@ -116,9 +127,9 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
           <path d="M-17 0C-25 -5 -15 -13 -3 -13C9 -14 22 -9 19 -3Q18 1 13 1Q0 -1 -17 0Z" fill={matte ? '#252528' : `url(#${id}wool)`}/>
           <path d="M-2 -12q0 -3 -2 -3" fill="none" stroke="#38383a" strokeWidth="3" strokeLinecap="round"/>
         </g>}
-        {glasses && <g stroke="#282430" strokeWidth={size<36?2:1.65} strokeLinecap="round" fill="none">
-          {eyes.map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} />)}
-          <path d={`M${eyes[0]+radius} ${eyeY} Q32 ${eyeY-2} ${eyes[1]-radius} ${eyeY} M${eyes[0]-radius} ${eyeY-1} l-3 -1 M${eyes[1]+radius} ${eyeY-1} l3 -1`}/>
+        {glasses && <g stroke="#282430" strokeWidth={size<36?1.85:1.45} strokeLinecap="round" fill="none">
+          {[32-frameOffset,32+frameOffset].map(cx=><circle key={cx} cx={cx} cy={eyeY} r={radius} />)}
+          <path d={`M${32-frameOffset+radius} ${eyeY} Q32 ${eyeY-2} ${32+frameOffset-radius} ${eyeY} M${32-frameOffset-radius} ${eyeY-1} l-4 -1 M${32+frameOffset+radius} ${eyeY-1} l4 -1`}/>
         </g>}
       </g>
     </svg>

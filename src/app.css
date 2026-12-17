@@ -1163,11 +1163,8 @@ label.inline { display: inline-flex; align-items: center; gap: 7px; font-size: 1
 .persona-forms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .persona-forms button { display:grid; justify-items:center; gap:4px; padding:10px 6px; border:1px solid var(--line); border-radius:14px; background:var(--surface-2); color:var(--muted); }
 .persona-forms button[aria-pressed=true] { border-color:var(--focus); background:color-mix(in srgb, var(--now) 7.1%, transparent); color:var(--text); }
-.persona-settings summary { display:flex; align-items:center; gap:12px; }
-.persona-settings .persona-editor { margin-block:14px; }
 .persona-settings fieldset { border:0; padding:0; margin:16px 0; }
 .persona-settings legend { margin-bottom:8px; color:var(--muted); font-size:12px; }
-.persona-settings input { width:100%; margin-top:8px; }
 body.item-menu-open .ev .ev-face { transition:none; }
 
 .mcp { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; line-height:1.6; word-break:keep-all; }
@@ -1188,10 +1185,9 @@ body.item-menu-open .ev .ev-face { transition:none; }
 [data-tint] { --focus: var(--now); accent-color: var(--now); }
 .persona-settings .persona-editor { gap: 16px; }
 .persona-settings .persona-editor fieldset { margin: 0; }
-.persona-settings summary .mascot { background: radial-gradient(ellipse at center, color-mix(in srgb,var(--now) 13%,transparent),transparent 70%); }
 .persona-forms button[aria-pressed=true] { color: var(--now); }
 @media (prefers-reduced-motion:no-preference) {
-  .persona-forms button:hover svg { transform:translateY(-2px) rotate(-5deg); }
+  .persona-forms button:hover { border-color:var(--muted); }
   .persona-forms button svg { transition:transform .25s var(--spring); }
 }
 [data-tint="rose"] { --now:#ffabc1; }

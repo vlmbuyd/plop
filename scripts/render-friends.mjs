@@ -50,9 +50,12 @@ for(const name of ['cloud','pebble','mellow','drop']){
   write(name,light);
 }
 const grain=Float32Array.from({length:size*size},noise);
+// Fibres need structure at both preview and thumbnail scales.
 const clumps=soften(grain,4);
+const tufts=soften(grain,14);
 const fibre=new Uint8ClampedArray(grain.length);
 for(let i=0;i<grain.length;i++){
-  fibre[i]=128+grain[i]*92+(grain[i+size-1]||0)*52+clumps[i]*188;
+  const strand=grain[i]+(grain[i+size-1]||0)*.8+(grain[i+2*size-2]||0)*.55;
+  fibre[i]=128+strand*82+clumps[i]*153+tufts[i]*164;
 }
 write('fibres',fibre);
