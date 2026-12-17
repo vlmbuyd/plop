@@ -5,6 +5,8 @@ import {TaskListView} from './components/TaskListView';
 import {workspaceStorage as localStorage} from './workspaceStorage';
 import {NAVIGATE_EVENT, VIEWS, type NavTarget} from './agentTools';
 import {applyReview, type Revision} from './taskReview';
+import {RepeatDelete} from './components/RepeatDelete';
+import {removeRepeat} from './repeatDelete';
 import {ItemContextMenu} from './components/ItemContextMenu';
 import {Select} from './components/Select';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -20,7 +22,7 @@ import type {NewCategory} from './components/EditorOptions';
 import {greeting, organizeAll, routineMessage} from './agent';
 import {displayName, dueSlot, retireMemories, refreshMemory, shouldRelearn, type Routine} from './profile';
 import {useRecords, type SaveOptions} from './useRecords';
-import {rememberUndo, useUndoKeys} from './undo';
+import {rememberUndo, reverseRecords, useUndoKeys} from './undo';
 import {useProfile} from './useProfile';
 import {groupPalette, groupLabels, groupIcons, regroup} from './categoryGroups';
 import {MorningBrief} from './components/MorningBrief';
@@ -29,7 +31,7 @@ import {usePendingReview} from './pendingReview';
 import type {ReviewProps} from './components/PendingReview';
 import {RoutinesView} from './components/RoutinesView';
 import {allChatEntries, loadChat, pushChat} from './chatStore';
-import {isPanelTask, dailyItems, hasSleepRecord, isDaily, isDailyPlan, skipDaily, SLEEP_CHECK} from './daily';
+import {isPanelTask, dailyItems, hasSleepRecord, isDaily, isDailyPlan, SLEEP_CHECK} from './daily';
 import {askAboutDeadlines} from './deadlineChat';
 import {isDue, reminder} from './reminders';
 import {NameField} from './components/NameField';
@@ -41,7 +43,7 @@ import {CATEGORY_EVENT, PREFS_KEY, categorySet, loadPrefs, savePrefs, HOUR_MAX, 
 import {CategoryIconsContext} from './components/CategoryIcon';
 import {CategoryDialog} from './components/CategoryDialog';
 import {makeScale} from './timeline';
-import {useDrag} from './useDrag';
+import {dateTask, useDrag} from './useDrag';
 import {slideIn, useSwipe} from './swipe';
 import {Icon} from './components/Icon';
 import {NavigationRail} from './components/NavigationRail';
@@ -87,6 +89,8 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const [location, setLocation] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const listLayout = prefs.taskLayout === 'list';
+  const [deleting, setDeleting] = useState<Item>();
+  const cancelDelete = useCallback(() => setDeleting(undefined), []);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => (window.innerWidth || 1200) < 1024);
@@ -137,7 +141,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
 
   const [birthdays, setBirthdays] = useState<{initial?: Item}>();
   const [chatOpen, setChatOpen] = useState(false);
-  const morning = useMorning(prefs.morning, ready && profileReady && !birthdays && !editing && !chatOpen && !chatSettings && !optionsOpen && section !== 'settings' && section !== 'routines');
+  const morning = useMorning(prefs.morning, ready && profileReady && !birthdays && !editing && !deleting && !chatOpen && !chatSettings && !optionsOpen && section !== 'settings' && section !== 'routines');
   const [chatFocus, setChatFocus] = useState(0);
   const [chatRequest, setChatRequest] = useState<{text: string; n: number}>();
   const [nudge, setNudge] = useState<{text: string; deadlineId?: string} | null>(null);
@@ -430,6 +434,10 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
 
   async function moveCommit(next: Item, before: Item) {
     if (next.kind === before.kind && next.date === before.date && next.time === before.time && next.duration === before.duration && next.deadline === before.deadline) return;
+    if (!isDailyPlan(before) && itemsRef.current.find(x => x.id === before.id)?.updatedAt !== before.updatedAt) {
+      showToast('일정이 변경됐어요. 다시 확인해 주세요.');
+      return;
+    }
     const list = replace(next);
     if (list === itemsRef.current) return;
     const saved = await commit(list, describeMove(next, before));
@@ -490,6 +498,8 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const chatItems = useMemo(() => section === 'chat' && scheduleOpen
     ? dailyItems(items, profile, chatDates, day) : items,
     [items, profile, section, chatDates, day, scheduleOpen]);
+  const menuItems = useMemo(() => [...items, ...(section === 'chat' ? chatItems : timelineItems).filter(isDailyPlan)],
+    [items, section, chatItems, timelineItems]);
   const title = listLayout ? datesTitle(prefs.listScope === 'week' ? [mondayOf(taskDate), addDays(mondayOf(taskDate), 6)] : [taskDate]) : isTimeline(mode) ? datesTitle(dates) : rangeTitle(mode, anchor);
 
   // Month and year views keep their anchor on the 1st or any day; leaving the
@@ -562,7 +572,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   // The timetable follows the fingers day by day and settles on a day (a week in 주간).
   // 월간 and 연간 turn one month or year per swipe.
   const swipe = useSwipe({
-    area: calendarRef, resetKey: [section, mode, jump, dayCount].join('/'), enabled: section === 'calendar' && !listLayout && !birthdays && !morning.opened && !editing && !drag.view && !optionsOpen,
+    area: calendarRef, resetKey: [section, mode, jump, dayCount].join('/'), enabled: section === 'calendar' && !listLayout && !birthdays && !morning.opened && !editing && !deleting && !drag.view && !optionsOpen,
     continuous: isTimeline(mode), stride: fullWeek ? 7 : 1, shift,
     unit: () => {
       if (!isTimeline(mode)) return 200;
@@ -620,13 +630,13 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
 
   // ---------------------------------------------------------------- keys
   const keys = useKeys();
-  const latest = useRef({shortcut, editing});
-  latest.current = {shortcut, editing};
+  const latest = useRef({shortcut, editing, deleting});
+  latest.current = {shortcut, editing, deleting};
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = latest.current;
-      if (!loaded.current || s.editing || e.defaultPrevented || e.isComposing || editable(e.target)) return;
+      if (!loaded.current || s.editing || s.deleting || e.defaultPrevented || e.isComposing || editable(e.target)) return;
       if ((e.target as HTMLElement)?.closest?.('[role=dialog],.options,.agent')) return;
       if (s.shortcut(e, true)) e.preventDefault();
     };
@@ -702,39 +712,57 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
     } finally { editorSaving.current = false; }
   }
 
-  async function deleteItem(x: Item, skipPlan = false) {
-    const original = itemsRef.current.find(y => y.id === x.id);
+  async function deleteItem(x: Item, skipPlan = false, scope?: 'one' | 'all') {
+    const before = itemsRef.current;
+    const original = before.find(y => y.id === x.id);
     if (skipPlan && (original || !isDailyPlan(x) || x.date !== today())) return;
-    if (isDaily(x)) {
-      // A materialized daily occurrence and its exception form one user action.
-      const index = itemsRef.current.findIndex(y => y.id === x.id);
-      if (!await saveProfile(p => skipDaily(p, x), false)) {
+    if (original?.google?.readOnly || x.google?.readOnly) return;
+    if (scope && (original?.updatedAt ?? '') !== x.updatedAt) {
+      showToast('일정이 변경됐어요. 다시 확인해 주세요.');
+      cancelDelete();
+      return;
+    }
+    const item = original ?? (editing?.item.id === x.id ? editing.item : x);
+    if (!isDaily(item) && !item.seriesId) {
+      if (original && await commit(before.filter(y => y.id !== x.id), `‘${original.title}’ 삭제했어요.`)) closeEditor();
+      return;
+    }
+    if (!skipPlan && !scope) { setDeleting(item); return; }
+    const previous = profileRef.current.daily;
+    const {daily, rows} = removeRepeat(before, previous, item, scope === 'all');
+    const message = '‘' + item.title + '’ ' + (skipPlan ? '일정을 오늘만 건너뛰었어요.' :
+      scope === 'all' ? '반복 일정을 모두 삭제했어요.' : '일정을 이날만 삭제했어요.');
+    if (daily === previous) {
+      if (!await commit(rows, message)) return;
+    } else {
+      const reverse = reverseRecords(before, rows);
+      const write = (value: typeof daily) => saveProfile(p => ({...p, daily: value}), false);
+      if (!await write(daily)) {
         showToast('루틴을 변경하지 못했어요.', undefined, true);
+        cancelDelete();
         return;
       }
-      if (original && !await commit(itemsRef.current.filter(y => y.id !== x.id), undefined, {skipHistory: true})) {
-        await saveProfile(p => skipDaily(p, x, false), false);
+      if (reverse && (itemsRef.current !== before || !await commit(rows, undefined, {skipHistory: true}))) {
+        await write(previous);
+        cancelDelete();
+        showToast('삭제하지 못했어요. 일정을 다시 확인해 주세요.', undefined, true);
         return;
       }
       const undo = rememberUndo(async () => {
-        if (!profileRef.current.daily.skipped.includes(x.id)) return 'stale';
-        if (original) {
-          const restored = [...itemsRef.current];
-          const current = restored.find(y => y.id === original.id);
-          if (current && JSON.stringify(current) !== JSON.stringify(original)) return 'stale';
-          if (!current) {
-            restored.splice(index, 0, original);
-            if (!await commit(restored, undefined, {skipHistory: true})) return false;
-          }
+        if (JSON.stringify(profileRef.current.daily) !== JSON.stringify(daily)) return 'stale';
+        const current = itemsRef.current;
+        const restored = reverse?.(current);
+        if (restored === null) return 'stale';
+        if (!await write(previous)) return false;
+        if (restored && (itemsRef.current !== current || !await commit(restored, undefined, {skipHistory: true}))) {
+          await write(daily);
+          return false;
         }
-        return saveProfile(p => skipDaily(p, x, false), false);
+        return true;
       });
-      showToast('‘' + x.title + (skipPlan ? '’ 일정을 오늘만 건너뛰었어요.' : '’ 일정을 이날만 삭제했어요.'), undo);
-      if (!skipPlan) closeEditor();
-      return;
+      showToast(message, undo);
     }
-    if (!original) return;
-    if (await commit(itemsRef.current.filter(y => y.id !== x.id), `‘${original.title}’ 삭제했어요.`)) closeEditor();
+    if (!skipPlan) { cancelDelete(); closeEditor(); }
   }
 
   function createAt(date: string, time: string, duration = 60, deadline = false, selection?: SelectionRange) {
@@ -785,7 +813,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   // ---------------------------------------------------------------- render
   const panelVisible = section === 'calendar' && (listLayout ? prefs.listPanelOpen : prefs.panelOpen);
   const pending = usePendingReview(items, profile, day, minute, ready && profileReady,
-    (section === 'calendar' || section === 'chat') && !chatOpen && !editing && !morning.opened && !optionsOpen);
+    (section === 'calendar' || section === 'chat') && !chatOpen && !editing && !deleting && !morning.opened && !optionsOpen);
   const review: ReviewProps = {
     rows: pending.rows,
     onDone: x => { pending.dismiss(); toggleDone(x); },
@@ -1016,7 +1044,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
           </section>
           {panelVisible && !narrow && <PanelDivider width={prefs.panelWidth} onChange={panelWidth => setPref({panelWidth})} />}
           {panelVisible && (
-            <TaskPanel collectionOnly={listLayout} onMoveToDay={x => void moveList(x, {date: taskDate})} date={taskDate} onDate={selectTaskDate} onNewTask={() => openEditor(blank(taskDate), true)} review={review} categoryLabels={prefs.categoryLabels} items={items} palette={prefs.palette} view={listLayout ? 'backlog' : prefs.panelView} category={listLayout ? '' : prefs.panelCategory} busy={busy} drag={drag}
+            <TaskPanel collectionOnly={listLayout} onSetDate={(x, date) => void moveCommit(dateTask(x, date), x)} onMoveToDay={x => void moveList(x, {date: taskDate})} date={taskDate} onDate={selectTaskDate} onNewTask={() => openEditor(blank(taskDate), true)} review={review} categoryLabels={prefs.categoryLabels} items={items} palette={prefs.palette} view={listLayout ? 'backlog' : prefs.panelView} category={listLayout ? '' : prefs.panelCategory} busy={busy} drag={drag}
               onView={panelView => { if (listLayout) return; pending.dismiss(); setNudge(null); setPref({panelView, panelCategory: ''}); }} onCategory={panelCategory => setPref({panelCategory})} onManageCategories={() => setCategoriesOpen(true)} onClose={() => setPref(listLayout ? {listPanelOpen: false} : {panelOpen: false})}
               onOpen={x => openEditor(x)} onToggleDone={toggleDone} profile={profile} onAdd={lines => addNotes('', lines)} onOrganize={organizePanel} onDelete={x => void deleteItem(x)} />
           )}
@@ -1083,7 +1111,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
         </div>
       )}
 
-      <ItemContextMenu items={items} onOpen={x => openEditor(x)} onToggle={toggleDone} onDelete={x => void deleteItem(x)} />
+      <ItemContextMenu items={menuItems} onOpen={x => openEditor(x)} onToggle={toggleDone} onDelete={x => void deleteItem(x)} />
       {toast && (
         <div key={toast.id} className={`toast${toast.error ? ' is-error' : ''}${toast.leaving ? ' is-leaving' : ''}${toastHeld ? ' is-held' : ''}`} role={toast.error ? 'alert' : 'status'}
           onPointerEnter={() => setToastHeld(true)} onPointerLeave={() => setToastHeld(false)}>
@@ -1119,6 +1147,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
           profile={profileReady ? profile : undefined} saveProfile={saveProfile}
           onSave={(next, repeat, category) => void saveEditor(next, repeat, category)} onDelete={x => void deleteItem(x)} onClose={closeEditor} onManageCategories={() => setCategoriesOpen(true)} />
       )}
+      {deleting && <RepeatDelete item={deleting} onCancel={cancelDelete} onDelete={scope => deleteItem(deleting, false, scope)} />}
       {categoriesOpen && <CategoryDialog items={items} palette={prefs.palette} labels={prefs.categoryLabels} icons={prefs.categoryIcons}
         busy={busy} onSave={saveCategories} onItems={saveItemsChecked} onClose={() => setCategoriesOpen(false)} />}
     </div>

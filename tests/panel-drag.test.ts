@@ -154,6 +154,28 @@ test('resizing keeps the requested view and a panel drag commits only its final 
     await waitFor(() => assert.equal(memo()[0].kind, 'task'));
     assert.equal(memo().length, 1);
     assert.deepEqual([memo()[0].id, memo()[0].date, memo()[0].time], [note.id, addDays(date, 2), '13:00']);
+    await act(() => new Promise(r => setTimeout(r, 10)));
+    fireEvent.change(ui.getByLabelText('생각나는 일'), {target: {value: '포트폴리오 제작'}});
+    fireEvent.click(ui.getByRole('button', {name: '메모에 담기'}));
+    await waitFor(() => assert.ok(row()?.textContent?.includes('포트폴리오 제작')));
+    const portfolio = () => (JSON.parse(localStorage.getItem(key)!) as Item[]).find(x => x.title === '포트폴리오 제작')!;
+    const id = portfolio().id;
+    const header = ui.container.querySelector<HTMLElement>(`.tl-day[data-allday-date="${date}"]`)!;
+    rect(header, 0, 120);
+    source();
+    move(60, 30);
+    assert.ok(header.hasAttribute('data-drop-here'));
+    assert.match(ghost()!.textContent!, /시간 미정/);
+    drop(60, 30);
+    await waitFor(() => assert.equal(portfolio().date, date));
+    assert.deepEqual([portfolio().id, portfolio().kind, portfolio().time, portfolio().priority], [id, 'task', '', '보통']);
+    assert.equal(ui.getByRole('tab', {name:/^미완료/}).getAttribute('aria-selected'), 'true');
+    undo();
+    await waitFor(() => assert.equal(portfolio().kind, 'note'));
+    fireEvent.click(ui.getByRole('button', {name:'포트폴리오 제작 날짜 달력 열기'}));
+    fireEvent.click(ui.getByRole('button', {name:date}));
+    await waitFor(() => assert.equal(portfolio().date, date));
+    assert.equal(portfolio().time, '');
   } finally {
     cleanup();
     window.close();

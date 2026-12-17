@@ -50,8 +50,13 @@ test('an open timetable rolls over on Monday in Seoul and a skipped occurrence s
     assert.equal(row(sunday, 'lunch'), null);
     assert.ok(row('2026-12-20', 'lunch'));
     assert.equal(ui.container.querySelector(`[data-item-id="daily:${nextWeek}:lunch"]`), null);
-    fireEvent.click(row(monday, 'lunch')!.querySelector('.ev-body')!);
-    fireEvent.click(within(ui.getByRole('dialog')).getByRole('button', {name:'삭제'}));
+    const menuDelete = (day: string, slot: string) => {
+      fireEvent.contextMenu(row(day, slot)!.querySelector('.ev-body')!);
+      fireEvent.click(ui.getByRole('menuitem', {name:'삭제'}));
+    };
+    const choose = (name: string) => fireEvent.click(within(ui.getByRole('dialog')).getByRole('button', {name}));
+    menuDelete(monday, 'lunch');
+    choose('이 일정만 삭제');
     await waitFor(() => assert.equal(row(monday, 'lunch'), null));
     assert.deepEqual(JSON.parse(localStorage.getItem(profileKey)!).daily.skipped, [lunch.id]);
     cleanup();
@@ -61,6 +66,21 @@ test('an open timetable rolls over on Monday in Seoul and a skipped occurrence s
     assert.ok(row('2026-12-15', 'lunch'));
     assert.match(row(monday, 'dinner')!.textContent!, /19:00/);
     assert.equal(localStorage.getItem(key), saved, 'viewing and skipping a plan leave the old records file untouched');
+    menuDelete('2026-12-15', 'dinner');
+    choose('전체 삭제');
+    choose('취소');
+    assert.ok(row(monday, 'dinner'));
+    menuDelete('2026-12-15', 'dinner');
+    choose('전체 삭제');
+    choose('모두 삭제할게요');
+    await waitFor(() => assert.equal(row(monday, 'dinner'), null));
+    assert.equal(row('2026-12-15', 'dinner'), null);
+    assert.ok(row('2026-12-15', 'lunch'));
+    assert.equal(JSON.parse(localStorage.getItem(profileKey)!).daily.slots.dinner.on, false);
+    fireEvent.click(await ui.findByRole('button', {name:'되돌리기'}));
+    await waitFor(() => assert.match(row(monday, 'dinner')!.textContent!, /19:00/));
+    assert.ok(row('2026-12-15', 'dinner'));
+    assert.equal(row(monday, 'lunch'), null);
   } finally {
     cleanup();
     dom.window.close();

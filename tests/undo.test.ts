@@ -55,6 +55,7 @@ test('Ctrl+Z and ⌘Z step back through calendar, recurring items, settings and 
     await waitFor(() => assert.equal(read().length, 2));
     fireEvent.click(column().getByRole('button', {name: '저녁 식사 수정'}));
     click('삭제');
+    click('이 일정만 삭제');
     await waitFor(() => assert.equal(profile().daily.skipped.length, 1));
     await waitFor(() => assert.ok(!ui.queryByRole('dialog')));
     assert.equal(read().length, 1);

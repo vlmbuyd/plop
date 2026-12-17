@@ -1,3 +1,5 @@
+import {canDateTask} from '../useDrag';
+import {DatePicker} from './SchedulePickers';
 import {Accordion} from './Accordion';
 import {canArrange} from '../listOrder';
 import {PlopRipple, usePlopRipple} from './PlopRipple';
@@ -21,6 +23,7 @@ import {PendingReview, type ReviewProps} from './PendingReview';
 
 type Props = {
   collectionOnly?: boolean;
+  onSetDate?: (item: Item, date: string) => void;
   onMoveToDay?: (item: Item) => void;
   date: string;
   onDate: (date: string) => void;
@@ -216,6 +219,10 @@ export function TaskPanel(props: Props) {
         <span className="task-name" title={x.title}><CategoryIcon item={x} />{x.title}</span>
         <span className="task-meta">{meta}<CategoryTag item={x} labels={categoryLabels} /><Flags item={x} /></span>
       </button>
+      {!collectionOnly && view === 'backlog' && !busy && props.onSetDate && canDateTask(x) &&
+        <span className="task-act pick-day" title="시간은 나중에 정하고 날짜만 선택">
+          <DatePicker label={x.title + ' 날짜'} value={now} onChange={day => props.onSetDate?.(x, day)} />
+        </span>}
       {collectionOnly && canArrange(x) && <button type="button" className="icon-button task-act pool-add" aria-label={x.title + ' ' + shortDate(date) + '에 담기'} title={shortDate(date) + ' 할 일로 옮기기'} disabled={busy} onClick={() => props.onMoveToDay?.(x)}><Icon name="plus" size={15}/></button>}
     </li>;
   }
@@ -279,7 +286,7 @@ export function TaskPanel(props: Props) {
           setReview(suggestReview(props.items, props.profile, now, nowMinutes(), lateShown));
           if (scroll.current) scroll.current.scrollTop = 0;
         }}><Icon name="spark" size={15} />미완료 정리<span>{lateShown.length}개</span></button>}
-        {view === 'backlog' && notesShown.length > 0 && <p className="capture-help">시간표로 끌어 놓으면 날짜와 시간이 정해져요.
+        {view === 'backlog' && shown.length > 0 && <p className="capture-help">날짜 위에 놓으면 날짜만, 시간 칸에 놓으면 시간까지 정해져요.
           <b> 패널 오른쪽 끝으로 끌어 놓으면 버려져요.</b></p>}
         {view === 'today' && shown.some(x => !x.time && !x.done) && <p className="capture-help">시간표로 끌어 놓으면 시간이 정해져요.</p>}
         {view === 'upcoming' ? <>

@@ -3,7 +3,7 @@ import {addDays, changeTime, minutes, shortDate, weekdayName, type DragMode, typ
 import {isDaily, routineIcon} from './daily';
 import {isDue} from './reminders';
 import {DAY, NEXT_MORNING, snap, type Scale} from './timeline';
-import type {ListDrop} from './listOrder';
+import {canArrange, type ListDrop} from './listOrder';
 
 export type DragSource = 'timeline' | 'panel' | 'allday' | 'list';
 
@@ -76,8 +76,17 @@ function columnAt(x: number, y: number) {
   return null;
 }
 
-function alldayAt(x: number, y: number) {
+export const canDateTask = (item: Item) => canArrange(item) && item.kind !== 'event' && !item.done &&
+  !item.continuationOf && !item.studyLog && !item.google;
+
+export function dateTask(item: Item, date: string): Item {
+  return {...item, kind: 'task', date, time: '', updatedAt: new Date().toISOString(),
+    ...(isDue(item) && item.time && !item.dueTime ? {dueTime: item.time} : {})};
+}
+
+function alldayAt(x: number, y: number, allowDate: boolean) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-allday-date]')) {
+    if (el.dataset.lane === 'date' && !allowDate) continue;
     const r = el.getBoundingClientRect();
     if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
       return {el, date: el.dataset.alldayDate!, due: el.dataset.lane === 'due'};
@@ -116,7 +125,7 @@ export function useDrag(options: Options) {
     const y = Math.max(6, Math.min(window.innerHeight - card.offsetHeight - 6, s.lastY + 9));
     card.style.transform = `translate3d(${x}px,${y}px,0)`;
     const hit = s.preview;
-    const label = s.trash ? '놓으면 버려져요' : s.listDrop ? s.listDrop.date ? `${shortDate(s.listDrop.date)}에 놓기` : isDue(s.item) || s.item.kind === 'event' || s.item.done ? '날짜를 유지해야 하는 일정이에요' : '날짜 없이 모아 두기' : s.returning ? '시간 미정으로' : hit ? `${shortDate(hit.date)} (${weekdayName(hit.date)}) ${target.current?.dataset.lane === 'due' ? '마감' : hit.time || '할 일'}` : '';
+    const label = s.trash ? '놓으면 버려져요' : s.listDrop ? s.listDrop.date ? `${shortDate(s.listDrop.date)}에 놓기` : isDue(s.item) || s.item.kind === 'event' || s.item.done ? '날짜를 유지해야 하는 일정이에요' : '날짜 없이 모아 두기' : s.returning ? '시간 미정으로' : hit ? `${shortDate(hit.date)} (${weekdayName(hit.date)}) ${target.current?.dataset.lane === 'due' ? '마감' : hit.time || '시간 미정'}` : '';
     if (card.lastElementChild && card.lastElementChild.textContent !== label) card.lastElementChild.textContent = label;
   }
   useLayoutEffect(() => {
@@ -165,10 +174,12 @@ export function useDrag(options: Options) {
         overPanel = !!trash || (!!panel && x >= panel.left && x < panel.right && y >= panel.top && y < panel.bottom);
         s.overPanel = overPanel;
         s.returning = overPanel && !trash && returnable;
-        const allday = overPanel ? null : alldayAt(x, y);
+        const allday = overPanel ? null : alldayAt(x, y, s.source === 'panel' && canDateTask(s.item));
         const column = overPanel || allday ? null : columnAt(x, y);
         if (s.source === 'panel') highlight(allday?.el ?? column?.el ?? null, column ? y - column.rect.top : undefined);
-        if (allday) {
+        if (allday?.el.dataset.lane === 'date') {
+          preview = dateTask(s.item, allday.date);
+        } else if (allday) {
           // Moving a deadline between days keeps its precise time. The task row has no time.
           preview = {...s.item, date: allday.date, time: allday.due ? s.item.time : '', updatedAt: new Date().toISOString()};
           // Moving along the lane keeps what put the item there; something new dropped in becomes a deadline.

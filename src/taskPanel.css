@@ -104,3 +104,12 @@
 
 .panel[data-returning] { outline: 2px solid var(--now); outline-offset: -2px; }
 .panel-return-hint { position: absolute; z-index: 2; inset: 48% 12px auto; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 6px; border-radius: 10px; background: #192e2b; color: var(--now); box-shadow: var(--shadow); pointer-events: none; font-size: 13px; }
+
+.pick-day .schedule-picker { padding: 0; background: none; border: none; }
+.pick-day .schedule-picker > input { display: none; }
+.pick-day .sp-trigger { width: 30px; height: 30px; }
+.tl-day.date-target { border-radius: 12px; box-shadow: inset 0 0 0 1px #86dfc848; background: #86dfc809; }
+.tl-day.date-target .tl-task-count { display: none; }
+.tl-day.date-target[data-drop-here] { background: #86dfc824; box-shadow: inset 0 0 0 1px var(--now); }
+.date-prompt { font-size: 11px; color: var(--now); white-space: nowrap; }
+@media (max-width: 980px) { .tl-day.date-target .day-link span { display: none; } }

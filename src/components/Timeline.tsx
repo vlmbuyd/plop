@@ -3,6 +3,7 @@ import {
   addDays, blank, changeTime, clock, deadlineTime, endTime, layoutDay, longDate, minutes, nowMinutes, shortDate, today, weekdayName,
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
+import {canDateTask} from '../useDrag';
 import {isDailyPlan, routineIcon} from '../daily';
 import {isDue} from '../reminders';
 import {isBirthday} from '../birthdays';
@@ -502,6 +503,8 @@ export function Timeline(props: Props) {
   const laneProps = {days: all, dates, currentDate: now.date, strip, items: shown, palette, busy, ready, drag,
     onCreate: props.onCreate, onOpen: props.onOpen, onToggleDone: props.onToggleDone};
 
+  const held = drag.view?.source === 'panel' && items.find(x => x.id === drag.view?.id);
+  const dateDrop = held && canDateTask(held);
   return (
     <div className={`timeline${range ? ' is-selecting' : ''}${drag.view ? ' is-moving' : ''}`} style={{'--hour': `${scale.hourHeight}px`, '--sbw': `${scrollbar}px`} as React.CSSProperties}>
       <div className="tl-head">
@@ -509,11 +512,13 @@ export function Timeline(props: Props) {
         <div className="tl-viewport">
         <div className="tl-strip" style={strip}>
         {all.map(d => (
-          <div key={d} {...offscreen(d)} className={`tl-day${d === now.date ? ' is-today' : ''}${[0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay()) ? ' is-weekend' : ''}`}>
+          <div key={d} {...offscreen(d)} data-allday-date={inView.has(d) ? d : undefined} data-lane="date"
+            className={`tl-day${dateDrop ? ' date-target' : ''}${d === now.date ? ' is-today' : ''}${[0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay()) ? ' is-weekend' : ''}`}>
             <button type="button" className="day-link" aria-current={d === now.date ? 'date' : undefined} onClick={() => props.onTaskDate(d)} aria-pressed={d === props.taskDate} aria-label={`${longDate(d)} 할 일 보기`}>
               <span>{weekdayName(d)}</span><strong>{Number(d.slice(8))}</strong>
             </button>
-            <span className="tl-task-count" aria-label={`미완료 ${props.taskCounts.get(d) ?? 0}개`}>
+            {dateDrop && <span className="date-prompt">날짜만</span>}
+            <span className="tl-task-count"  aria-label={`미완료 ${props.taskCounts.get(d) ?? 0}개`}>
               <Icon name="check" size={12} /><span>{Math.min(props.taskCounts.get(d) ?? 0, 99)}{(props.taskCounts.get(d) ?? 0) > 99 ? '+' : ''}</span>
             </span>
           </div>
