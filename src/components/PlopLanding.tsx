@@ -1,96 +1,126 @@
-import React, {useState} from 'react';
-import {Mascot} from './Mascot';
+import React, {useEffect, useRef, useState} from 'react';
+import {Mascot, MASCOT_TINTS} from './Mascot';
 import {Icon} from './Icon';
 import '../landing.css';
 
-const mac = 'https://github.com/vlmbuyd/plop/releases/latest';
-const story = [
-  ['목록', '생각날 때 적고,', '날짜는 나중에.', '시간이 정해지지 않은 일도 먼저 적어 두세요. 하루 목록에서 하나씩 끝내거나 주간 보드에서 다른 날로 옮길 수 있어요.'],
-  ['시간표', '오늘 할 일에', '자리를 내주세요.', '날짜 위에 놓으면 오늘 할 일로, 시간 칸에 놓으면 일정으로 바뀌어요. 계획이 달라지면 다시 끌어 옮기세요.'],
-  ['AI 비서', '바뀐 계획도', '한마디로.', 'Mac 앱에서 채팅 옆에 시간표를 열고 비서와 함께 조정하세요. 어떤 일정이 바뀌었는지 그 자리에서 확인할 수 있어요.'],
-] as const;
-
-function Lake() {
-  return <div className="lp-lake" aria-hidden="true">
-    <svg viewBox="0 0 1440 390" preserveAspectRatio="none">
-      <defs>
-        <pattern id="lake-grain" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="#faf9ef" opacity=".28"/></pattern>
-        <path id="island" d="M0 48Q134 63 240 145Q270 163 315 170Q409 174 492 207H0Z"/>
-      </defs>
-      <use href="#island" fill="#9dd8cf"/><use href="#island" fill="url(#lake-grain)"/>
-      <path fill="#b3ddd3" d="M1440 16C1250 112 1220 122 1130 121S980 194 902 208H1440Z"/>
-      <path fill="#4f9f9a" d="M0 115Q94 106 185 161T356 208H0ZM1440 93Q1367 103 1307 159T1100 208H1440Z"/>
-      <path d="M0 204H1440V390H0Z" fill="#174f6e"/>
-      <path d="M0 205H1440V256Q1150 218 720 259T0 232Z" fill="#277998"/>
-      <path d="M0 205H1440V390H0Z" fill="url(#lake-grain)" opacity=".36"/>
-      <g fill="none" stroke="#97e3d1" strokeWidth="2">
-        {[125,217,348].map(r=><ellipse className="lp-wave" key={r} cx="720" cy="252" rx={r} ry={r*.115}/>)}
-      </g>
-      <g stroke="#faf9ef" strokeWidth="3" strokeLinecap="round" opacity=".75">
-        <path d="M114 233h80m18 0h24m816-12h95m-844 82h28m795 12h66m20 0h9M100 344h52m760-79h34"/>
-      </g>
-      <g fill="none" stroke="#143d43" strokeWidth="3" strokeLinecap="round">
-        <path d="M282 60q15-1 23 11q3-14 20-19m10 42q11-1 16 7q3-10 15-13"/>
-      </g>
-    </svg>
-    <div><Mascot size={150} mood="happy"/></div>
+function Download() {
+  return <div className="lp-download">
+    <a href="/api/download?arch=arm64" aria-label="Mac 앱 다운로드 · Apple Silicon">
+      <svg width="19" height="22" viewBox="0 0 24 26" fill="currentColor" aria-hidden="true">
+        <path d="M16.7 0c.2 2.9-2.2 5.8-5 5.7C11.4 3 14.1.2 16.7 0ZM21 8.6c-4.3 2.5-3.8 8.3 1 10.1-1.2 3.3-3.4 7-5.7 7-1.7 0-2.6-1.2-4.6-1.2-2 0-3 1.2-4.6 1.2C4 25.7 0 18.7 0 13.6 0 9.1 2.9 6 6.6 6c2 0 3.5 1.3 5 1.3 1.5 0 3.3-1.5 5.5-1.4 1.5 0 3.1.8 3.9 2.7Z"/>
+      </svg>Mac 앱 다운로드
+    </a>
+    <small>Apple Silicon용 <span>·</span> <a href="/api/download?arch=x64">Intel Mac용 받기</a></small>
   </div>;
 }
 
-function ListSample() {
-  const [done, setDone] = useState([true,false,false]);
-  return <div className="lp-sample">
-    <header>금요일 발표 준비 <small>{done.filter(Boolean).length} / 3</small></header>
-    {['발표 자료 모으기','발표 연습','팀에 자료 공유하기'].map((title,i)=>
+const friends = [
+  ['구름','cloud','mint','cotton','bow'],
+  ['멍','mellow','lemon','clay','glasses'],
+  ['퐁당','drop','rose','glass','cap'],
+  ['조약돌','pebble','sky','soft','none'],
+] as const;
+function Friend({i=0,size=50,mood='idle'}:{i?:number;size?:number;mood?:'idle'|'thinking'|'happy'}) {
+  const [,shape,tint,material,accessory]=friends[i];
+  return <Mascot key={i} className="greet" size={size} shape={shape} tint={MASCOT_TINTS[tint]} material={material}
+    accessory={accessory} blush={i===3} mood={mood}/>;
+}
+
+function TimelineDemo({cover=false}:{cover?:boolean}) {
+  const [replay,setReplay]=useState(0);
+  const [late,setLate]=useState(false);
+
+  return <div className={'lp-schedule '+(cover?'lp-live':'lp-interactive')+(cover?' auto':'')}>
+    <div className="lp-window">
+      <header><b>오늘</b><span>목요일</span><i/><i/><i/></header>
+      <div className="lp-hours">
+        {['14:00','15:00','16:00','17:00'].map(t=><div key={t}>{t}</div>)}
+        <div className="lp-meeting">팀 회의</div>
+        <div key={replay} className={'lp-practice'+(late?' later':'')}><span/>발표 연습 <small>30분</small></div>
+        <div className="lp-yoga">요가 수업</div>
+      </div>
+    </div>
+    {cover?<div className="lp-talk">
+      <div className="lp-question">오늘 발표 연습할 시간 30분만 잡아 줘</div>
+      <div key={replay} className="lp-answer"><Friend size={64}/><span>회의가 끝나는 <strong>오후 3시</strong>에<br/>연습 시간을 잡았어요.</span></div>
+      <button onClick={()=>setReplay(n=>n+1)}>다시 보기 ↺</button>
+    </div>:<div className="lp-move">
+      <button onClick={()=>setLate(!late)}>{late?'다시 3시로 옮기기':'연습을 4시로 옮겨 줘'} <span>↑</span></button>
+      <p aria-live="polite"><Friend size={38}/>{late?'오후 4시로 옮겼어요. 요가 전까지 30분 남아요.':'오후 3시에 발표 연습이 있어요.'}</p>
+    </div>}
+  </div>;
+}
+
+function Inbox() {
+  const [done,setDone]=useState([true,false,false]);
+  return <div className="lp-window lp-list">
+    <header>금요일 발표 준비 <span>{done.filter(Boolean).length} / 3</span></header>
+    {['자료 모으기','발표 연습하기','팀에 슬라이드 보내기'].map((title,i)=>
       <button className="lp-row" key={title} aria-pressed={done[i]} onClick={()=>setDone(rows=>rows.map((v,j)=>i===j?!v:v))}>
         <span>{done[i]&&<Icon name="check" size={14}/>}</span>{title}
       </button>)}
+    <div className="lp-list-hint"><Friend size={44}/>{done.every(Boolean)?'발표 준비를 모두 마쳤어요.':done[0]?(done[1]?'팀에 자료를 공유할까요?':'자료가 준비됐네요. 다음은 발표 연습 어때요?'):'자료부터 모아 볼까요?'}</div>
   </div>;
 }
 
-function TimeSample({assistant=false}: {assistant?:boolean}) {
-  const [moved, setMoved] = useState(false);
-  return <div className="lp-sample">
-    <header>목요일 <small>{assistant ? 'AI 비서' : '시간표'}</small></header>
-    <div className="lp-grid">
-      {['14:00','15:00','16:00'].map(hour=><div key={hour}>{hour}</div>)}
-      <span>팀 회의</span>
-      {(assistant || moved) && <span className="lp-rehearsal" style={{transform:moved && assistant?'translateY(var(--slot))':'none'}}>발표 연습</span>}
-    </div>
-    {assistant ? <div className="lp-conversation">
-      <button onClick={()=>setMoved(!moved)}>{moved?'다시 보기':'발표 연습을 4시로 옮겨 줘'} <span aria-hidden="true">{moved?'↺':'↑'}</span></button>
-      <p aria-live="polite"><Mascot size={28}/>{moved?'오후 4시로 옮겼어요.':'말풍선을 눌러 일정을 바꿔 보세요.'}</p>
-    </div> : <button className="lp-place" onClick={()=>setMoved(!moved)}>{moved?'시간 미정으로 되돌리기':'발표 연습을 오후 3시에 넣기'} <span aria-hidden="true">{moved?'↺':'＋'}</span></button>}
+function DressingRoom() {
+  const [who,choose]=useState(0);
+  return <div className="lp-dress" style={{'--glow':MASCOT_TINTS[friends[who][2]].top} as React.CSSProperties}>
+    <div className="lp-pond"><i/><i/><i/><Friend size={212} i={who}/></div>
+    <div className="lp-friends">{friends.map(([label],i)=><button key={label} aria-pressed={i===who} onClick={()=>choose(i)}><Friend i={i} size={38}/>{label}</button>)}</div>
   </div>;
 }
 
 export function PlopLanding({onDemo}: {onDemo:()=>void}) {
-  return <main className="plop-site">
+  const site=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(!site.current || typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+      if(entry.isIntersecting){entry.target.classList.add('arrived');observer.unobserve(entry.target);}
+    }),{root:site.current,threshold:.19});
+    site.current.querySelectorAll('section').forEach(section=>observer.observe(section));
+    return ()=>observer.disconnect();
+  },[]);
+  return <main className="plop-site" ref={site}>
     <header className="lp-nav">
-      <a href="#home" className="lp-logo" aria-label="plop 홈">plop<span>.</span></a>
-      <nav aria-label="기능 소개">{story.map(([label],i)=><a href={'#feature-'+i} key={label}>{label}</a>)}</nav>
-      <div><a href={mac}>Mac 앱 받기 ↗</a><button onClick={onDemo}>웹에서 써보기</button></div>
+      <a className="lp-logo" href="#home" aria-label="plop 홈">plop<span>.</span></a>
+      <nav aria-label="기능 소개"><a href="#list">할 일</a><a href="#plan">시간표</a><a href="#friend">꾸미기</a></nav>
+      <button onClick={onDemo}>웹에서 써보기 <span>↗</span></button>
     </header>
-    <section className="lp-cover" id="home">
-      <div className="lp-headline">
-        <h1>할 일은 툭,<br/>하루는 가볍게.</h1>
-        <p>떠오른 일을 적거나 말해 주세요.<br/>플롭의 AI 비서와 함께 하루를 계획하세요.</p>
-        <a href="#feature-0">기능 둘러보기 <span aria-hidden="true">↓</span></a>
+    <section id="home" className="lp-cover">
+      <div className="lp-copy">
+        <h1>할 일을 말하면<br/><em>시간표가 돼요.</em></h1>
+        <p>생각난 일을 플롭에게 툭 던져 보세요.<br/>오늘 일정 사이에서 딱 맞는 시간을 찾아요.</p>
+        <Download/>
       </div>
-      <Lake/>
+      <TimelineDemo cover/>
+      <a className="lp-down" href="#list" aria-label="할 일 관리 살펴보기">↓</a>
     </section>
-    {story.map(([label,first,last,copy],i)=><section className={'lp-chapter lp-scene-'+i} key={label} id={'feature-'+i}>
-      <div className="lp-layout">
-        <div>
-          <div className="lp-index">0{i+1} <i/> {label}</div>
-          <h2>{first}<br/>{last}</h2><p>{copy}</p>
-          {i<2 ? <a href={'#feature-'+(i+1)}>{story[i+1][0]} 보기 ↓</a> : <button onClick={onDemo}>웹에서 목록과 시간표 써보기 →</button>}
-        </div>
-        <div className="lp-example" role="group" aria-label={label+' 체험 예시'}>
-          {i===0?<ListSample/>:<TimeSample assistant={i===2}/>}
-        </div>
+    <section id="list">
+      <div className="lp-copy">
+        <small>01　할 일 모으기</small>
+        <h2>머릿속에 있는 일,<br/>일단 툭 던져두세요.</h2>
+        <p>날짜가 없어도 괜찮아요. 생각날 때 한 줄씩 적어 두고, 하루 목록과 주간 보드에서 할 일을 나눠 보세요.</p>
       </div>
-      {i===2 && <footer><a href={mac}>Mac 앱 받기 ↗</a><a href="/privacy.html">기록과 개인정보</a><a href="https://github.com/vlmbuyd/plop">GitHub ↗</a></footer>}
-    </section>)}
+      <Inbox/>
+    </section>
+    <section id="plan">
+      <div className="lp-copy">
+        <small>02　시간표 조정하기</small>
+        <h2>일정 옮기기도<br/>말 한마디로.</h2>
+        <p>시간표를 보면서 플롭에게 말을 걸어 보세요. 옮긴 일정이 어디에 들어갔는지 바로 보여요.</p>
+      </div>
+      <TimelineDemo/>
+    </section>
+    <section id="friend">
+      <div className="lp-copy">
+        <small>03　나만의 플롭</small>
+        <h2>내 하루를 함께할<br/>친구를 골라 보세요.</h2>
+        <p>이름을 짓고 좋아하는 색을 입혀 주세요. 함께한 날이 쌓이면 평소에 자주 하던 일은 익숙한 시간에 먼저 제안해요.</p>
+        <Download/>
+      </div>
+      <DressingRoom/>
+    </section>
+    <footer><strong>plop.</strong><span>대화와 받아쓰기는 Mac 앱에서 이용할 수 있어요.</span><a href="/privacy.html">개인정보</a><a href="https://github.com/vlmbuyd/plop">GitHub ↗</a></footer>
   </main>;
 }

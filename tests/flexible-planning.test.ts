@@ -57,3 +57,6 @@ test('반복된 회고 표현을 구별한다',()=>{
  assert.ok(repetitive('수료 무렵에는 수료 무렵에 수료가 있었어요.'));
  assert.ok(!repetitive('수료를 앞두고 발표 준비에 시간을 들였어요.'));
 });
+test('기존 펠트와 새 솜 질감을 따로 저장한다',()=>{
+  for(const material of ['soft','cotton'] as const) assert.equal(cleanPersona({material}).material,material);
+});

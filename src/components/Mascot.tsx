@@ -40,14 +40,17 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
   const tint = chosenTint || MASCOT_TINTS[persona.tint];
   const shape = chosenShape || persona.shape;
   const material = chosenMaterial || persona.material;
-  const body = shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
+  const cotton = material === 'cotton';
+  const body = cotton && shape === 'cloud'
+    ? <path d="M16 16C19 7 26 5 34 9C39 12 42 9 48 12C57 16 53 24 57 29C64 37 58 44 51 47C47 49 48 57 38 58C33 59 31 55 24 56C14 58 10 52 10 45C10 39 2 38 4 28C6 20 14 21 16 16Z"/>
+    : shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
     : shape === 'mellow' ? <path d="M2 38C2 24 14 15 32 15S62 24 62 38C62 50 54 53 32 53S2 50 2 38Z"/>
     : shape === 'drop' ? <path d="M5 38C5 25 17 23 22 16C26 11 26 5 31 5C40 5 39 17 47 20C64 26 65 49 49 56C31 65 5 57 5 38Z"/>
     : <path d="M9 29C9 13 24 10 37 13s20 13 19 27S40 58 25 55 7 43 9 29Z"/>;
   const id = React.useId().replace(/:/g, '');
   const flat=shape==='mellow';
   const felt = material === 'soft';
-  const fluffy = felt && size >= 40;
+  const fluffy = (felt || cotton) && size >= 40;
   const glasses = accessory === 'glasses';
   const eyeY = flat ? 34 : 31.5;
   const spacing = flat ? 12.8 : glasses ? 9.2 : 5.8;
@@ -76,20 +79,27 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
         {accessory==='cap' && <linearGradient id={id+'wool'} x1=".25" y1="0" x2=".55" y2="1">
           <stop stopColor="#505052"/><stop offset=".48" stopColor="#272729"/><stop offset="1" stopColor="#101011"/>
         </linearGradient>}
+        {cotton && <radialGradient id={id+'cotton'} cx=".28" cy=".22" r=".79">
+          <stop stopColor="#fff" stopOpacity=".27"/>
+          <stop offset=".36" stopColor="#fff" stopOpacity="0"/>
+          <stop offset=".83" stopColor="#081d25" stopOpacity=".43"/>
+          <stop offset="1" stopColor="#061720" stopOpacity=".22"/>
+        </radialGradient>}
         {fluffy && <filter id={id+'felt'} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency=".83 1.12" numOctaves="3" seed="7" result="fibres"/>
-          <feDisplacementMap in="SourceGraphic" in2="fibres" scale="1.55" xChannelSelector="R" yChannelSelector="G" result="fuzz"/>
-          <feColorMatrix in="fibres" values=".40 .40 .40 0 -.10 .40 .40 .40 0 -.10 .40 .40 .40 0 -.10 0 0 0 0 1" result="nap"/>
-          <feBlend in="nap" in2="fuzz" mode="soft-light"/>
-          <feComposite in2="fuzz" operator="in"/>
+          <feTurbulence type="fractalNoise" baseFrequency={cotton ? ".67 .84" : ".83 1.12"} numOctaves="3" seed="7" result="fibres"/>
+          <feDisplacementMap in="SourceGraphic" in2="fibres" scale={cotton ? .85 : 1.55} xChannelSelector="R" yChannelSelector="G" result="fuzz"/>
+          <feColorMatrix in="fibres" values={cotton ? ".28 .28 .28 0 .08 .28 .28 .28 0 .08 .28 .28 .28 0 .08 0 0 0 0 1" : ".40 .40 .40 0 -.10 .40 .40 .40 0 -.10 .40 .40 .40 0 -.10 0 0 0 0 1"} result="nap"/>
+          {cotton && <feGaussianBlur in="fuzz" stdDeviation=".23" result="velvet"/>}
+          <feBlend in="nap" in2={cotton?'velvet':'fuzz'} mode="soft-light"/>
+          <feComposite in2={cotton?'velvet':'fuzz'} operator="in"/>
         </filter>}
       </defs>
       <g className="mascot-body">
         <g filter={fluffy ? `url(#${id}felt)` : undefined}>
-          <g fill={`url(#${id}b)`}>{body}</g>
+          <g fill={`url(#${id}b)`} style={cotton ? {filter:'saturate(1.5) brightness(.92)'} : undefined}>{body}</g>
           <g clipPath={`url(#${id}clip)`}>
-            {material!=='clay' && <rect width="64" height="64" fill={`url(#${id}shade)`} opacity={material==='soft' ? .76 : 1}/>}
-            {fluffy && <g fill="none" stroke={tint.bottom} strokeLinecap="round">
+            {material!=='clay' && <rect width="64" height="64" fill={`url(#${id}${cotton?'cotton':'shade'})`} opacity={material==='soft' ? .76 : 1}/>}
+            {felt && fluffy && <g fill="none" stroke={tint.bottom} strokeLinecap="round">
               <path d={flat?'M9 40Q13 50 26 49':'M14 41Q16 49 25 51'} strokeWidth="1.6" strokeDasharray="1 3" opacity=".65"/>
             </g>}
             {material==='glass' && <path d="M13 30Q18 13 34 13" stroke="white" strokeWidth="3" strokeLinecap="round" opacity=".22" fill="none"/>}
@@ -100,12 +110,13 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
         <g className="mascot-eyes" fill={`url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
           <g className="mascot-gaze">
             {eyes.map(cx=><g key={cx} className="mascot-eye">
-              <rect x={cx-2.25} y={eyeY-height/2} width="4.5" height={height} rx="2.25"/>
+              {cotton ? <ellipse cx={cx} cy={eyeY} rx="2.85" ry={height/2} fill="#222326"/>
+                : <rect x={cx-2.25} y={eyeY-height/2} width="4.5" height={height} rx="2.25"/>}
               {felt && size>=40 && <circle cx={cx-.65} cy={eyeY-height*.22} r=".65" fill="#fff" opacity=".48"/>}
             </g>)}
           </g>
         </g>
-        {accessory==='bow' && <g fill={`url(#${id}ink)`} transform={flat?"translate(32 50)":"translate(32 54)"}>
+        {accessory==='bow' && <g fill={`url(#${id}ink)`} transform={`translate(32 ${flat?50:54}) scale(${cotton ? .86 : 1})`}>
           <path d="M0 0Q-19 -14 -17 -5V5Q-17 12 0 2Q17 12 17 5V-5Q19 -14 0 0"/>
           <rect x="-3.5" y="-4" width="7" height="9" rx="3"/>
         </g>}
