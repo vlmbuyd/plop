@@ -226,7 +226,7 @@ function DictationSettings({connected}: {connected: boolean}) {
         </div>
         <Toggle label="ChatGPT로 다듬기" on={prefs.polish} disabled={!connected} onChange={update} />
       </div>
-      <p className="muted small-note">처음 사용할 때 Mac이 마이크와 음성 인식 권한을 요청해요. 대화 모델과 관계없이 Mac이 음성을 인식해요.</p>
+      <p className="muted small-note">Mac에서 마이크와 음성 인식 권한을 관리해요. 임시 서명 버전은 업데이트 후 Mac이 다시 허용을 요청할 수 있어요.</p>
     </>
   );
 }

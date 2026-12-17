@@ -201,20 +201,20 @@ func microphonePermission() {
   case .authorized: beginListening()
   case .notDetermined:
     AVCaptureDevice.requestAccess(for: .audio) { granted in
-      guard granted else { fail("마이크 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 다루를 켜 주세요.") }
+      guard granted else { fail("마이크 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 플롭을 켜 주세요.") }
       beginListening()
     }
-  default: fail("마이크 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 다루를 켜 주세요.")
+  default: fail("마이크 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 플롭을 켜 주세요.")
   }
 }
 switch SFSpeechRecognizer.authorizationStatus() {
 case .authorized: microphonePermission()
 case .notDetermined:
   SFSpeechRecognizer.requestAuthorization { status in
-    guard status == .authorized else { fail("음성 인식 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 음성 인식에서 다루를 켜 주세요.") }
+    guard status == .authorized else { fail("음성 인식 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 음성 인식에서 플롭을 켜 주세요.") }
     microphonePermission()
   }
-default: fail("음성 인식 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 음성 인식에서 다루를 켜 주세요.")
+default: fail("음성 인식 권한이 꺼져 있어요. 시스템 설정 > 개인정보 보호 및 보안 > 음성 인식에서 플롭을 켜 주세요.")
 }
 
 Thread {

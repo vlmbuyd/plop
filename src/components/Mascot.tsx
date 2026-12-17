@@ -2,7 +2,7 @@ import {usePersona, type Persona} from '../persona';
 import React from 'react';
 
 /**
- * 플롭's character: a soft mint cloud with two little pill eyes. Flat and simple,
+ * 플롭's character: a soft mint cloud with two little pill eyes. The silhouette stays simple,
  * no mouth, so it reads at 20px as well as on the app icon. `mood` moves the
  * eyes; CSS adds the blink, the glance around while thinking and the squash
  * while listening. `tint` swaps the two body colors for later customization.
@@ -41,9 +41,8 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
   const shape = chosenShape || persona.shape;
   const material = chosenMaterial || persona.material;
   const cotton = material === 'cotton';
-  const body = cotton && shape === 'cloud'
-    ? <path d="M16 16C19 7 26 5 34 9C39 12 42 9 48 12C57 16 53 24 57 29C64 37 58 44 51 47C47 49 48 57 38 58C33 59 31 55 24 56C14 58 10 52 10 45C10 39 2 38 4 28C6 20 14 21 16 16Z"/>
-    : shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
+  const lighting = './textures/'+shape+'.png';
+  const body = shape === 'cloud' ? MASCOT_LOBES.map(([cx,cy,r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r}/>)
     : shape === 'mellow' ? <path d="M2 38C2 24 14 15 32 15S62 24 62 38C62 50 54 53 32 53S2 50 2 38Z"/>
     : shape === 'drop' ? <path d="M5 38C5 25 17 23 22 16C26 11 26 5 31 5C40 5 39 17 47 20C64 26 65 49 49 56C31 65 5 57 5 38Z"/>
     : <path d="M9 29C9 13 24 10 37 13s20 13 19 27S40 58 25 55 7 43 9 29Z"/>;
@@ -79,40 +78,31 @@ export function Mascot({size = 28, mood = 'idle', className = '', tint: chosenTi
         {accessory==='cap' && <linearGradient id={id+'wool'} x1=".25" y1="0" x2=".55" y2="1">
           <stop stopColor="#505052"/><stop offset=".48" stopColor="#272729"/><stop offset="1" stopColor="#101011"/>
         </linearGradient>}
-        {cotton && <radialGradient id={id+'cotton'} cx=".28" cy=".22" r=".79">
-          <stop stopColor="#fff" stopOpacity=".27"/>
-          <stop offset=".36" stopColor="#fff" stopOpacity="0"/>
-          <stop offset=".83" stopColor="#081d25" stopOpacity=".43"/>
-          <stop offset="1" stopColor="#061720" stopOpacity=".22"/>
-        </radialGradient>}
-        {fluffy && <filter id={id+'felt'} colorInterpolationFilters="sRGB" x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency={cotton ? ".67 .84" : ".83 1.12"} numOctaves="3" seed="7" result="fibres"/>
-          <feDisplacementMap in="SourceGraphic" in2="fibres" scale={cotton ? .85 : 1.55} xChannelSelector="R" yChannelSelector="G" result="fuzz"/>
-          <feColorMatrix in="fibres" values={cotton ? ".28 .28 .28 0 .08 .28 .28 .28 0 .08 .28 .28 .28 0 .08 0 0 0 0 1" : ".40 .40 .40 0 -.10 .40 .40 .40 0 -.10 .40 .40 .40 0 -.10 0 0 0 0 1"} result="nap"/>
-          {cotton && <feGaussianBlur in="fuzz" stdDeviation=".23" result="velvet"/>}
-          <feBlend in="nap" in2={cotton?'velvet':'fuzz'} mode="soft-light"/>
-          <feComposite in2={cotton?'velvet':'fuzz'} operator="in"/>
-        </filter>}
+        <radialGradient id={id+'eye'} cx=".33" cy=".26" r=".78">
+          <stop stopColor={material==='glass'?'#9295a6':felt?'#56545a':cotton?'#3b3939':'#353434'}/>
+          <stop offset=".49" stopColor={cotton?'#272625':'#212029'}/>
+          <stop offset=".88" stopColor="#111117"/>
+          <stop offset="1" stopColor="#27262a"/>
+        </radialGradient>
+        <radialGradient id={id+'seat'}>
+          <stop stopOpacity=".4"/><stop offset=".62" stopOpacity=".18"/><stop offset="1" stopOpacity="0"/>
+        </radialGradient>
       </defs>
       <g className="mascot-body">
-        <g filter={fluffy ? `url(#${id}felt)` : undefined}>
-          <g fill={`url(#${id}b)`} style={cotton ? {filter:'saturate(1.5) brightness(.92)'} : undefined}>{body}</g>
-          <g clipPath={`url(#${id}clip)`}>
-            {material!=='clay' && <rect width="64" height="64" fill={`url(#${id}${cotton?'cotton':'shade'})`} opacity={material==='soft' ? .76 : 1}/>}
-            {felt && fluffy && <g fill="none" stroke={tint.bottom} strokeLinecap="round">
-              <path d={flat?'M9 40Q13 50 26 49':'M14 41Q16 49 25 51'} strokeWidth="1.6" strokeDasharray="1 3" opacity=".65"/>
-            </g>}
-            {material==='glass' && <path d="M13 30Q18 13 34 13" stroke="white" strokeWidth="3" strokeLinecap="round" opacity=".22" fill="none"/>}
-          </g>
+        <g clipPath={`url(#${id}clip)`} style={{isolation:'isolate'}}>
+          <rect width="64" height="64" fill={`url(#${id}b)`}/>
+          <image href={lighting} width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity={material==='clay' ? .24:cotton ? .65:.74}/>
+          {fluffy && <image href="./textures/fibres.png" width="64" height="64" style={{mixBlendMode:'hard-light'}} opacity={cotton ? .19:.30}/>}
+          {material==='glass' && <rect width="64" height="64" fill={`url(#${id}shade)`} opacity=".5"/>}
         </g>
         {(blush ?? persona.blush) && [flat?16:19,flat?48:45].map(cx=>
           <ellipse key={cx} cx={cx} cy={eyeY+(glasses?10:7)} rx="4" ry="2.3" fill="#ff7982" opacity=".85"/>)}
         <g className="mascot-eyes" fill={`url(#${id}ink)`} transform={`translate(${glasses?0:e.dx} ${glasses?e.dy*.35:e.dy})`}>
           <g className="mascot-gaze">
             {eyes.map(cx=><g key={cx} className="mascot-eye">
-              {cotton ? <ellipse cx={cx} cy={eyeY} rx="2.85" ry={height/2} fill="#222326"/>
-                : <rect x={cx-2.25} y={eyeY-height/2} width="4.5" height={height} rx="2.25"/>}
-              {felt && size>=40 && <circle cx={cx-.65} cy={eyeY-height*.22} r=".65" fill="#fff" opacity=".48"/>}
+              <ellipse cx={cx+.22} cy={eyeY+.46} rx="4.45" ry={height*.78} fill={`url(#${id}seat)`}/>
+              <ellipse cx={cx} cy={eyeY} rx={flat?2.28:2.76} ry={height/2} fill={`url(#${id}eye)`}/>
+              {(felt || material==='glass') && <ellipse cx={cx-.82} cy={eyeY-height*.21} rx={felt ? .56:.85} ry={felt ? .48:.62} fill="#fff" opacity={felt ? .48:.85}/>}
             </g>)}
           </g>
         </g>

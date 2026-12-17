@@ -101,6 +101,7 @@ jobs:
           APP_BUNDLE="$(find release -name plop.app -type d -print -quit)"
           test -n "$APP_BUNDLE"
           codesign --verify --deep --strict "$APP_BUNDLE"
+          bash scripts/verify-dictation-signing.sh "$APP_BUNDLE"
           codesign --display --entitlements - "$APP_BUNDLE" | grep -q 'com.apple.security.personal-information.calendars'
           test -s "$APP_BUNDLE/Contents/Resources/daru-calendar.node"
           /usr/libexec/PlistBuddy -c 'Print NSCalendarsFullAccessUsageDescription' "$APP_BUNDLE/Contents/Info.plist"

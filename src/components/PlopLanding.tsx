@@ -26,37 +26,73 @@ function Friend({i=0,size=50,mood='idle'}:{i?:number;size?:number;mood?:'idle'|'
     accessory={accessory} blush={i===3} mood={mood}/>;
 }
 
-function TimelineDemo({cover=false}:{cover?:boolean}) {
-  const [replay,setReplay]=useState(0);
-  const [late,setLate]=useState(false);
+// Play only while visible. Once the visitor takes over, keep their choices.
+function useDemo(frames:number, interval:number) {
+  const ref=useRef<HTMLDivElement>(null);
+  const [frame,setFrame]=useState(0);
+  const [manual,setManual]=useState(false);
+  useEffect(()=>{
+    const el=ref.current;
+    if (!el || manual || typeof IntersectionObserver==='undefined') return;
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer:number | undefined;
+    let visible=false;
+    const sync=()=>{
+      window.clearInterval(timer);
+      if(visible && !motion.matches) timer=window.setInterval(()=>setFrame(i=>(i+1)%frames),interval);
+    };
+    const observer=new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      sync();
+    },{threshold:.4});
+    observer.observe(el);
+    motion.addEventListener('change',sync);
+    return ()=>{
+      observer.disconnect();
+      motion.removeEventListener('change',sync);
+      window.clearInterval(timer);
+    };
+  },[frames,interval,manual]);
+  return {ref,frame,takeOver:()=>setManual(true)};
+}
 
-  return <div className={'lp-schedule '+(cover?'lp-live':'lp-interactive')+(cover?' auto':'')}>
+function Playground(){
+  return <div className="lp-play" aria-hidden="true">
+    {friends.map(([label],i)=><div key={label} style={{'--beat':i*.32+'s','--tint':MASCOT_TINTS[friends[i][2]].top} as React.CSSProperties}>
+      <div><Friend i={i} size={184}/></div>
+    </div>)}
+  </div>;
+}
+
+function TimelineDemo() {
+  const {ref,frame,takeOver}=useDemo(2,3400);
+  const [choice,setChoice]=useState<boolean>();
+  const late=choice ?? frame===1;
+  return <div ref={ref} className="lp-schedule lp-interactive">
     <div className="lp-window">
       <header><b>오늘</b><span>목요일</span><i/><i/><i/></header>
       <div className="lp-hours">
         {['14:00','15:00','16:00','17:00'].map(t=><div key={t}>{t}</div>)}
         <div className="lp-meeting">팀 회의</div>
-        <div key={replay} className={'lp-practice'+(late?' later':'')}><span/>발표 연습 <small>30분</small></div>
+        <div className={'lp-practice'+(late?' later':'')}><span/>발표 연습 <small>30분</small></div>
         <div className="lp-yoga">요가 수업</div>
       </div>
     </div>
-    {cover?<div className="lp-talk">
-      <div className="lp-question">오늘 발표 연습할 시간 30분만 잡아 줘</div>
-      <div key={replay} className="lp-answer"><Friend size={64}/><span>회의가 끝나는 <strong>오후 3시</strong>에<br/>연습 시간을 잡았어요.</span></div>
-      <button onClick={()=>setReplay(n=>n+1)}>다시 보기 ↺</button>
-    </div>:<div className="lp-move">
-      <button onClick={()=>setLate(!late)}>{late?'다시 3시로 옮기기':'연습을 4시로 옮겨 줘'} <span>↑</span></button>
-      <p aria-live="polite"><Friend size={38}/>{late?'오후 4시로 옮겼어요. 요가 전까지 30분 남아요.':'오후 3시에 발표 연습이 있어요.'}</p>
-    </div>}
+    <div className="lp-move">
+      <button onClick={()=>{takeOver();setChoice(!late)}}>{late?'발표 연습을 다시 3시로 옮겨 줘':'발표 연습을 4시로 옮겨 줘'} <span>↑</span></button>
+      <p aria-live={choice===undefined?'off':'polite'}><Friend size={38}/>{late?'4시로 옮겼어요. 연습이 끝나면 요가까지 30분 남아요.':'회의가 끝나는 3시에 연습 시간을 잡았어요.'}</p>
+    </div>
   </div>;
 }
 
 function Inbox() {
-  const [done,setDone]=useState([true,false,false]);
-  return <div className="lp-window lp-list">
+  const {ref,frame,takeOver}=useDemo(4,2100);
+  const [checked,setChecked]=useState<boolean[]>();
+  const done=checked ?? [frame>=1,frame>=2,frame>=3];
+  return <div ref={ref} className="lp-window lp-list">
     <header>금요일 발표 준비 <span>{done.filter(Boolean).length} / 3</span></header>
     {['자료 모으기','발표 연습하기','팀에 슬라이드 보내기'].map((title,i)=>
-      <button className="lp-row" key={title} aria-pressed={done[i]} onClick={()=>setDone(rows=>rows.map((v,j)=>i===j?!v:v))}>
+      <button className="lp-row" key={title} aria-pressed={done[i]} onClick={()=>{takeOver();setChecked(done.map((v,j)=>i===j?!v:v))}}>
         <span>{done[i]&&<Icon name="check" size={14}/>}</span>{title}
       </button>)}
     <div className="lp-list-hint"><Friend size={44}/>{done.every(Boolean)?'발표 준비를 모두 마쳤어요.':done[0]?(done[1]?'팀에 자료를 공유할까요?':'자료가 준비됐네요. 다음은 발표 연습 어때요?'):'자료부터 모아 볼까요?'}</div>
@@ -64,10 +100,12 @@ function Inbox() {
 }
 
 function DressingRoom() {
-  const [who,choose]=useState(0);
-  return <div className="lp-dress" style={{'--glow':MASCOT_TINTS[friends[who][2]].top} as React.CSSProperties}>
+  const {ref,frame,takeOver}=useDemo(friends.length,2600);
+  const [choice,choose]=useState<number>();
+  const who=choice ?? frame;
+  return <div ref={ref} className="lp-dress" style={{'--glow':MASCOT_TINTS[friends[who][2]].top} as React.CSSProperties}>
     <div className="lp-pond"><i/><i/><i/><Friend size={212} i={who}/></div>
-    <div className="lp-friends">{friends.map(([label],i)=><button key={label} aria-pressed={i===who} onClick={()=>choose(i)}><Friend i={i} size={38}/>{label}</button>)}</div>
+    <div className="lp-friends">{friends.map(([label],i)=><button key={label} aria-pressed={i===who} onClick={()=>{takeOver();choose(i)}}><Friend i={i} size={38}/>{label}</button>)}</div>
   </div>;
 }
 
@@ -89,26 +127,26 @@ export function PlopLanding({onDemo}: {onDemo:()=>void}) {
     </header>
     <section id="home" className="lp-cover">
       <div className="lp-copy">
-        <h1>할 일을 말하면<br/><em>시간표가 돼요.</em></h1>
-        <p>생각난 일을 플롭에게 툭 던져 보세요.<br/>오늘 일정 사이에서 딱 맞는 시간을 찾아요.</p>
+        <h1>할 일은 툭, <em>계획은 플롭.</em></h1>
+        <p>할 일을 말로 남기면 플롭이 빈 시간을 찾아<br/>오늘 시간표에 넣어 줘요.</p>
         <Download/>
       </div>
-      <TimelineDemo cover/>
+      <Playground/>
       <a className="lp-down" href="#list" aria-label="할 일 관리 살펴보기">↓</a>
     </section>
     <section id="list">
       <div className="lp-copy">
         <small>01　할 일 모으기</small>
-        <h2>머릿속에 있는 일,<br/>일단 툭 던져두세요.</h2>
-        <p>날짜가 없어도 괜찮아요. 생각날 때 한 줄씩 적어 두고, 하루 목록과 주간 보드에서 할 일을 나눠 보세요.</p>
+        <h2>시작은 한 줄이면<br/>충분해요.</h2>
+        <p>“금요일에 발표가 있어.” 준비할 일을 적고 하나씩 체크해 보세요. 플롭이 다음에 할 일을 제안해요.</p>
       </div>
       <Inbox/>
     </section>
     <section id="plan">
       <div className="lp-copy">
         <small>02　시간표 조정하기</small>
-        <h2>일정 옮기기도<br/>말 한마디로.</h2>
-        <p>시간표를 보면서 플롭에게 말을 걸어 보세요. 옮긴 일정이 어디에 들어갔는지 바로 보여요.</p>
+        <h2>회의가 길어져도<br/>다시 짤 필요 없어요.</h2>
+        <p>“발표 연습을 한 시간 미뤄 줘.” 시간표에서 새 시간을 확인하고, 다음 약속까지 얼마나 남는지도 물어보세요.</p>
       </div>
       <TimelineDemo/>
     </section>
@@ -116,7 +154,7 @@ export function PlopLanding({onDemo}: {onDemo:()=>void}) {
       <div className="lp-copy">
         <small>03　나만의 플롭</small>
         <h2>내 하루를 함께할<br/>친구를 골라 보세요.</h2>
-        <p>이름을 짓고 좋아하는 색을 입혀 주세요. 함께한 날이 쌓이면 평소에 자주 하던 일은 익숙한 시간에 먼저 제안해요.</p>
+        <p>보송한 구름부터 말랑한 조약돌까지. 이름을 지어 주고 색과 질감, 작은 액세서리도 골라 보세요.</p>
         <Download/>
       </div>
       <DressingRoom/>
