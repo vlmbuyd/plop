@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import type {Item} from '../domain';
 import {Icon} from './Icon';
 
-export function ItemContextMenu({items,onOpen,onToggle,onDelete}:{items:Item[];onOpen:(x:Item)=>void;onToggle:(x:Item)=>void;onDelete:(x:Item)=>void}) {
+export function ItemContextMenu({items,onOpen,onToggle,onDuplicate,onDelete}:{items:Item[];onOpen:(x:Item)=>void;onToggle:(x:Item)=>void;onDuplicate:(x:Item)=>void;onDelete:(x:Item)=>void}) {
   const [menu,setMenu]=useState<{id:string;x:number;y:number}>();
   const box=useRef<HTMLDivElement>(null);
   const item=items.find(x=>x.id===menu?.id);
@@ -12,7 +12,7 @@ export function ItemContextMenu({items,onOpen,onToggle,onDelete}:{items:Item[];o
       const card=(e.target as HTMLElement).closest<HTMLElement>('[data-item-id]');
       if(!card || !items.some(x=>x.id===card.dataset.itemId)) {setMenu(undefined); return;}
       e.preventDefault(); const r=card.getBoundingClientRect();
-      setMenu({id:card.dataset.itemId!,x:Math.min(window.innerWidth-190,Math.max(8,e.clientX||r.left)),y:Math.min(window.innerHeight-150,Math.max(8,e.clientY||r.top))});
+      setMenu({id:card.dataset.itemId!,x:Math.min(window.innerWidth-190,Math.max(8,e.clientX||r.left)),y:Math.min(window.innerHeight-180,Math.max(8,e.clientY||r.top))});
     };
     document.addEventListener('contextmenu',open);return ()=>document.removeEventListener('contextmenu',open);
   },[items]);
@@ -36,6 +36,7 @@ export function ItemContextMenu({items,onOpen,onToggle,onDelete}:{items:Item[];o
     }}>
     <button type="button" role="menuitem" onClick={()=>run(onOpen)}>수정</button>
     <button type="button" role="menuitem" disabled={item.google?.readOnly} onClick={()=>run(onToggle)}>{item.done?'완료 취소':'완료'}</button>
+    <button type="button" role="menuitem" onClick={()=>run(onDuplicate)}>복제</button>
     <button type="button" role="menuitem" className="danger" disabled={item.google?.readOnly} onClick={()=>run(onDelete)}><Icon name="trash" size={14}/>삭제</button>
   </div>,document.body);
 }

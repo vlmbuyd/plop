@@ -21,6 +21,23 @@ export function laterInSeries(x: Item, start: Item) {
   return !!start.seriesId && x.id !== start.id && x.seriesId === start.seriesId && !x.done && x.date > start.date;
 }
 
+/** Copy just this occurrence, linking overnight halves only to each other. */
+export function duplicateOccurrence(items: Item[], selected: Item): Item[] {
+  const head = items.find(x => x.id === selected.continuationOf) ?? selected;
+  const copy = (x: Item): Item => {
+    const {google, seriesId, routine, continuationOf, sleepWakeDate, studyLog, ...fields} = x;
+    return {...fields, id: crypto.randomUUID(), updatedAt: new Date().toISOString(), source: '직접 입력',
+      yearly: x.kind === 'event' && !x.time ? false : x.yearly};
+  };
+  const first = copy(head);
+  if (!items.some(x => x.id === head.id)) return [...items, first]; // An unsaved daily placeholder.
+  return items.flatMap(x => {
+    if (x.id === head.id) return [x, first];
+    if (x.continuationOf === head.id) return [x, {...copy(x), continuationOf: first.id}];
+    return [x];
+  });
+}
+
 /** Build a single undoable write. Never copy an external calendar identity or a completion log. */
 export function saveOccurrences(all: Item[], draft: Item, original: Item | undefined, choice: RepeatChoice) {
   const dates = repeatDates(draft.date, choice);

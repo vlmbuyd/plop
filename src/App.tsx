@@ -18,7 +18,7 @@ import {
 import {classify} from './rules';
 import {Birthdays} from './components/Birthdays';
 import {birthdaysNear, isBirthday} from './birthdays';
-import {saveOccurrences, type RepeatChoice} from './series';
+import {duplicateOccurrence, saveOccurrences, type RepeatChoice} from './series';
 import type {NewCategory} from './components/EditorOptions';
 import {greeting, organizeAll, routineMessage} from './agent';
 import {displayName, dueSlot, retireMemories, refreshMemory, shouldRelearn, type Routine} from './profile';
@@ -313,6 +313,12 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const replace = (next: Item) => itemsRef.current.some(x => x.id === next.id)
     ? itemsRef.current.map(x => x.id === next.id ? next : x)
     : isDaily(next) ? [...itemsRef.current, next] : itemsRef.current;
+
+  function duplicateItem(x: Item) {
+    const items = itemsRef.current;
+    const source = items.find(item => item.id === x.id) ?? (isDailyPlan(x) ? x : undefined);
+    if (source) void commit(duplicateOccurrence(items, source), '‘' + source.title + '’ 복제했어요.');
+  }
 
   async function toggleDone(x: Item) {
     const current = itemsRef.current.find(item => item.id === x.id) ?? x;
@@ -1062,7 +1068,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
           {panelVisible && (
             <TaskPanel suggestion={<NextTask items={items} profile={profile} date={taskDate} save={moveCommit}/>} collectionOnly={listLayout} onSetDate={(x, date) => void moveCommit(dateTask(x, date), x)} onMoveToDay={x => void moveList(x, {date: taskDate})} date={taskDate} onDate={selectTaskDate} onNewTask={() => openEditor(blank(taskDate), true)} review={review} categoryLabels={prefs.categoryLabels} items={items} palette={prefs.palette} view={listLayout ? 'backlog' : prefs.panelView} category={listLayout ? '' : prefs.panelCategory} busy={busy} drag={drag}
               onView={panelView => { if (listLayout) return; pending.dismiss(); setNudge(null); setPref({panelView, panelCategory: ''}); }} onCategory={panelCategory => setPref({panelCategory})} onManageCategories={() => setCategoriesOpen(true)} onClose={() => setPref(listLayout ? {listPanelOpen: false} : {panelOpen: false})}
-              onOpen={x => openEditor(x)} onToggleDone={toggleDone} profile={profile} onAdd={lines => addNotes('', lines)} onOrganize={organizePanel} onDelete={x => void deleteItem(x)} />
+              onOpen={x => openEditor(x)} onToggleDone={toggleDone} profile={profile} onAdd={lines => addNotes('', lines)} onOrganize={organizePanel} />
           )}
         </>}
         {section === 'chat' && <div className={'chat-workspace' + (scheduleOpen ? ' is-planning' : '')}>
@@ -1127,7 +1133,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
         </div>
       )}
 
-      <ItemContextMenu items={menuItems} onOpen={x => openEditor(x)} onToggle={toggleDone} onDelete={x => void deleteItem(x)} />
+      <ItemContextMenu items={menuItems} onOpen={x => openEditor(x)} onToggle={toggleDone} onDuplicate={duplicateItem} onDelete={x => void deleteItem(x)} />
       {toast && (
         <div key={toast.id} className={`toast${toast.error ? ' is-error' : ''}${toast.leaving ? ' is-leaving' : ''}${toastHeld ? ' is-held' : ''}`} role={toast.error ? 'alert' : 'status'}
           onPointerEnter={() => setToastHeld(true)} onPointerLeave={() => setToastHeld(false)}>

@@ -6,7 +6,6 @@ import {canArrange} from '../listOrder';
 import {PlopRipple, usePlopRipple} from './PlopRipple';
 import {CategoryIcon} from './CategoryIcon';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {createPortal} from 'react-dom';
 import {addDays, endTime, categoryKey, categoryLabel, colorOf, daysBetween, deadlineTime, isDue, nowMinutes, shortDate, today, weekdayName, type CategoryColors, type CategoryLabels, type Item} from '../domain';
 import {byTime} from '../rules';
 import {isPanelTask, routineIcon} from '../daily';
@@ -48,7 +47,6 @@ type Props = {
   onToggleDone: (item: Item) => void;
   onAdd: (lines: string[]) => Promise<boolean>;
   onOrganize: (changes: Revision[]) => Promise<boolean>;
-  onDelete: (item: Item) => void;
 };
 
 const VIEWS: [PanelView, string, string][] = [['today', '날짜별 할 일', '하루'], ['upcoming', '다가오는 일정', '다음 7일'], ['backlog', '미완료', '미완료']];
@@ -155,21 +153,6 @@ export function TaskPanel(props: Props) {
       upcoming: items.filter(x => x.kind !== 'note' && !x.done && x.date > now && x.date <= limit && !everyday(x)).sort(byTime),
     };
   }, [props.items, now, date, collectionOnly]);
-  const [menu, setMenu] = useState<{item: Item; x: number; y: number}>();
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(undefined);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
-    window.addEventListener('pointerdown', close);
-    window.addEventListener('blur', close);
-    window.addEventListener('keydown', key, true);
-    scroll.current?.addEventListener('scroll', close, {once: true});
-    return () => {
-      window.removeEventListener('pointerdown', close);
-      window.removeEventListener('blur', close);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [menu]);
   const removable = (x: Item) => !isBirthday(x) && !x.google?.readOnly;
   const idea = useMemo(() => {
     if (!lists.notes.length || view !== 'upcoming' || category) return;
@@ -212,11 +195,7 @@ export function TaskPanel(props: Props) {
       : [dateLabel(x.date), deadlineTime(x)].filter(Boolean).join(' ');
     return <li key={x.id} className={'task' + (x.done ? ' is-done' : '') + (drag.view?.id === x.id ? ' is-drag-source' : '')} style={toneStyle(x, palette)}
       onPointerDown={e => { if (!x.spanDays && removable(x) && !(e.target as HTMLElement).closest('input,.task-act')) drag.begin(e, x, 'move', 'panel'); }}
-      onContextMenu={e => {
-        if (!removable(x)) return;
-        e.preventDefault();
-        setMenu({item: x, x: Math.min(e.clientX, window.innerWidth - 168), y: Math.min(e.clientY, window.innerHeight - 96)});
-      }}>
+      data-item-id={removable(x) ? x.id : undefined}>
       {isBirthday(x) ? <AnnualIcon item={x} size={15} /> : x.kind === 'task'
         ? <input type="checkbox" className="check" checked={x.done} disabled={busy} aria-label={x.title + ' 완료'} onChange={() => props.onToggleDone(x)} />
         : <span className="task-dot" style={{background: colorOf(x, palette)}} aria-hidden="true" />}
@@ -318,10 +297,5 @@ export function TaskPanel(props: Props) {
       </button>
       <small className="capture-hint">{lines > 1 ? `메모 ${lines}개를 담아요` : (collectionOnly ? '날짜 없이 모아 둬요 · ⇧Enter 줄 바꿈' : '날짜 없이 저장 · ⇧Enter 줄 바꿈')}</small>
     </div>
-    {menu && createPortal(<div className="row-menu" role="menu" aria-label={menu.item.title} style={{left: menu.x, top: menu.y}} onPointerDown={e => e.stopPropagation()}>
-      <button type="button" role="menuitem" onClick={() => { setMenu(undefined); props.onOpen(menu.item); }}>열기</button>
-      <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(undefined); props.onDelete(menu.item); }}>
-        <Icon name="trash" size={14} />삭제</button>
-    </div>, document.body)}
   </aside>;
 }
