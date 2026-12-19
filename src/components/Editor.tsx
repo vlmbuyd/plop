@@ -7,6 +7,7 @@ import {
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
 import {Icon} from './Icon';
+import {ItemMemo} from './ItemMemo';
 import {CategoryIcon} from './CategoryIcon';
 import {changeDailyTimes, dailyKey, dailyTimeDraft, isDaily, isDailyPlan, type DailyTime} from '../daily';
 import type {Profile} from '../profile';
@@ -196,6 +197,7 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
             <button type="button" className="icon-button" aria-label="닫기" onClick={leave}><Icon name="close" size={16} /></button>
           </div>
 
+          <ItemMemo value={draft.memo} onChange={memo => set('memo', memo)} />
           <div className="ed-section">
             <div className="ed-when">
               <DatePicker label="날짜" value={draft.date} onChange={date => {

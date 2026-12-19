@@ -21,8 +21,9 @@ test('Moa poll is idempotent, reflects deadline changes and respects edits, done
   await Promise.all([bridge.sync(),bridge.sync()]);
   const read=async()=>JSON.parse(await readFile(join(dir,'records.json'),'utf8'));
   let rows=await read();assert.equal(rows.length,1);
+  rows[0].memo='포트폴리오 첨부';await writeFile(join(dir,'records.json'),JSON.stringify(rows));
   await writeFile(file,JSON.stringify({...state,jobs:[{...job,deadline:'2026-12-16'}]}));await bridge.sync();
-  rows=await read();assert.equal(rows[0].date,'2026-12-16');
+  rows=await read();assert.equal(rows[0].date,'2026-12-16');assert.equal(rows[0].memo,'포트폴리오 첨부');
   rows[0].title='내가 수정한 제목';await writeFile(join(dir,'records.json'),JSON.stringify(rows));
   await bridge.sync();assert.equal((await read())[0].title,'내가 수정한 제목');
   await writeFile(join(dir,'records.json'),'[]');await bridge.sync();assert.deepEqual(await read(),[]);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {JSDOM} from 'jsdom';
 import {defaultPrefs, loadPrefs} from '../src/prefs';
-import {blank, categoryLabel, isCategoryIcon, type Item} from '../src/domain';
+import {blank, categoryLabel, isCategoryIcon, validate, type Item} from '../src/domain';
 import {applyCategoryOps} from '../src/categoryOps';
 import {iconPath, iconText} from '../src/lineIcons';
 
@@ -111,4 +111,41 @@ test('AI drawing asks the connected model for one path and keeps only a safe ico
     w.daru = {askAgent: async () => JSON.stringify({message: 'x', categories: [{op: 'update', name: '커피챗', icon: 'svg:<path onload=x>'}]})};
     assert.ok('error' in await drawIcon('커피챗'));
   } finally { delete w.daru; localStorage.clear(); }
+});
+
+test('task memos survive a save and reopen, support line breaks and can be cleared', () => {
+  const task = {...blank('2026-12-19'), title: '발표 연습'};
+  const memo = '도입부 2분\n\n시연 순서 확인\nhttps://example.com';
+  try {
+    const fresh = mount(task, true);
+    const input = fresh.ui.getByRole('textbox', {name: '메모'});
+    fireEvent.change(input, {target: {value: memo}});
+    assert.equal(fireEvent.keyDown(input, {key: 'Enter'}), true);
+    assert.equal(fresh.saved.length, 0);
+    fireEvent.click(fresh.ui.getByRole('button', {name: '저장'}));
+    assert.deepEqual(fresh.saved, [{...task, memo}]);
+    cleanup();
+
+    const reopened = mount(JSON.parse(JSON.stringify(fresh.saved[0])));
+    const field = reopened.ui.getByRole('textbox', {name: '메모'}) as HTMLTextAreaElement;
+    assert.equal(field.value, memo);
+    fireEvent.change(field, {target: {value: ''}});
+    fireEvent.click(reopened.ui.getByRole('button', {name: '닫기'}));
+    assert.equal(reopened.saved[0].memo, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(reopened.saved[0])), task);
+    validate([task, {...task, id:'with-memo', memo}]);
+    assert.throws(() => validate([{...task, memo:42}]), /메모/);
+  } finally { cleanup(); }
+});
+
+test('a composing Enter does not submit the memo, and Cmd+Enter saves it once', () => {
+  try {
+    const {ui, saved} = mount(meeting);
+    const input = ui.getByRole('textbox', {name: '메모'});
+    fireEvent.change(input, {target: {value: '안건 정리'}});
+    fireEvent.keyDown(input, {key:'Enter', metaKey:true, isComposing:true});
+    assert.equal(saved.length, 0);
+    fireEvent.keyDown(input, {key:'Enter', metaKey:true});
+    assert.deepEqual(saved, [{...meeting, memo:'안건 정리'}]);
+  } finally { cleanup(); }
 });

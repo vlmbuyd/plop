@@ -5,6 +5,7 @@ import {ANNUAL_KINDS, annualItem, annualParts, birthdayList, type AnnualKind} fr
 import {shortDate, type Item} from '../domain';
 import {DatePicker} from './SchedulePickers';
 import {Icon} from './Icon';
+import {ItemMemo} from './ItemMemo';
 
 type Props = {
   items: Item[]; day: string; initial?: Item; onClose: () => void;
@@ -18,6 +19,7 @@ export function Birthdays({items, day, initial, onClose, save}: Props) {
   const [name, setName] = useState(annualParts(initial).name);
   const [kind, setKind] = useState<AnnualKind>(annualParts(initial).kind);
   const [date, setDate] = useState(initial?.date || day);
+  const [memo, setMemo] = useState(initial?.memo);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const list = birthdayList(items, day);
@@ -29,6 +31,7 @@ export function Birthdays({items, day, initial, onClose, save}: Props) {
   useEffect(() => { if (editing) dialog.current?.querySelector<HTMLInputElement>('.birthday-name')?.focus(); }, [editing]);
   const edit = (item?: Item) => {
     setBefore(item);
+    setMemo(item?.memo);
     setName(annualParts(item).name);
     setKind(annualParts(item).kind);
     setDate(item?.date || day);
@@ -39,7 +42,7 @@ export function Birthdays({items, day, initial, onClose, save}: Props) {
   async function apply(remove = false) {
     if (busy) return;
     try {
-      const next = remove ? undefined : annualItem(name, kind, date, items, before);
+      const next = remove ? undefined : {...annualItem(name, kind, date, items, before), memo};
       setBusy(true);
       if (await save(before, next)) {
         if (initial) onClose(); else back();
@@ -76,6 +79,7 @@ export function Birthdays({items, day, initial, onClose, save}: Props) {
       <div className="birthday-entry"><DatePicker label="날짜" value={date} onChange={setDate} />
         <small>매년 같은 달과 날짜에 표시돼요.</small></div>
       {date.endsWith('-02-29') && <small>2월 29일이 없는 해에는 28일에 표시해요.</small>}
+      <ItemMemo value={memo} onChange={setMemo} />
       {error && <p role="alert">{error}</p>}
       <footer>
         {before && <button className="danger ghost" type="button" disabled={busy} onClick={() => void apply(true)}>지우기</button>}

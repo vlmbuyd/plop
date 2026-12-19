@@ -10,6 +10,10 @@ test('linked overnight edits propagate either way and preserve independent recor
   const [a,b] = splitAtMidnight({...blank(day,'23:00'), title:'원고 작성',duration:120},'next');
   const c = {...b,id:'other',continuationOf:undefined};
   const rows = [a,b,c];
+  const withMemo = syncOvernightEdits(rows,[a,{...b,memo:'검토 내용'},c]);
+  assert.deepEqual(withMemo.map(x=>x.memo), ['검토 내용','검토 내용',undefined]);
+  const cleared = syncOvernightEdits(withMemo,[{...withMemo[0],memo:undefined},withMemo[1],c]);
+  assert.equal(cleared[1].memo, undefined);
   assert.deepEqual(syncOvernightEdits(rows,[{...a,title:'글쓰기'},b,c]).map(x=>x.title),['글쓰기','글쓰기','원고 작성']);
   assert.equal(syncOvernightEdits(rows,[a,{...b,title:'검토'},c])[0].title,'검토');
   assert.deepEqual(syncOvernightEdits(rows,[{...a,done:true},b,c]).map(x => x.done),[true,true,false]);

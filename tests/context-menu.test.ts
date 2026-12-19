@@ -17,7 +17,7 @@ test('outside pointer handlers cannot trap the item menu; keyboard and focus dis
 });
 
 test('copies the visible task as an independent record without repeating or counting logged time twice', () => {
-  const task = {...blank('2026-12-18'), title:'발표', done:true, priority:'높음' as const, time:'12:00', duration:45,
+  const task = {...blank('2026-12-18'), title:'발표', memo:'첫 장\n마무리', done:true, priority:'높음' as const, time:'12:00', duration:45,
     category:'공부', color:'#989898', deadline:true, dueTime:'13:00'};
   const x = {...task, seriesId:'weekly', routine:true, google:{id:'ext',account:'sample',etag:'v1'}, studyLog:{'2026-12-18':20}};
   const [original, copy] = duplicateOccurrence([x],x);

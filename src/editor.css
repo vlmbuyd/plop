@@ -22,6 +22,15 @@
 .ed-daily p + p { margin-top: 6px; }
 .ed-saved { margin-bottom: 12px; color: var(--focus); }
 .editor .ed-top .title-field input { font-size: 20px; letter-spacing: -.45px; }
+.item-memo { display: grid; gap: 6px; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.item-memo textarea {
+  width: 100%; min-height: 64px; max-height: min(24dvh, 200px); field-sizing: content;
+  padding: 10px 12px; line-height: 1.55; font-size: 14px; color: var(--text);
+  background: #ffffff09; border: 1px solid var(--line); border-radius: 11px;
+  overflow-wrap: anywhere; resize: vertical;
+}
+.item-memo textarea::placeholder { color: var(--muted); }
+.item-memo textarea:focus-visible { border-color: var(--now); }
 .ed-section { padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
 .ed-section .ed-when { margin: 0; gap: 7px; }
 .editor .ed-when .icon-button { width: 23px; height: 26px; }

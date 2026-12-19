@@ -4,6 +4,7 @@ export type Priority = '보통' | '높음';
 export type Item = {
   id: string;
   title: string;
+  memo?: string;
   kind: Kind;
   date: string;
   time: string;
@@ -276,6 +277,7 @@ export function validate(items: unknown): asserts items is Item[] {
   if (items.length > 10000) throw Error('플롭에 저장할 수 있는 일정은 최대 10,000건이에요.');
   const ids = new Set();
   for (const x of items) {
+    if (x?.memo !== undefined && typeof x.memo !== 'string') throw Error('메모는 텍스트로 입력해 주세요.');
     if (x?.spanDays !== undefined && (!Number.isInteger(x.spanDays) || x.spanDays < 2 || x.spanDays > 366 || !x.date || x.time || x.kind === 'note')) throw Error('기간은 시간 없이 2일부터 366일까지 지정해 주세요.');
     if (x?.listOrder !== undefined && (!Number.isSafeInteger(x.listOrder) || x.listOrder < 0)) throw Error('할 일 순서를 확인해 주세요.');
     if (x?.google !== undefined && (!x.google || typeof x.google.id !== 'string' || !x.google.id ||

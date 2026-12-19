@@ -38,7 +38,7 @@ function createMoaBridge({dataDir, moaFile, now = () => new Date()}) {
         if (fresh) {
           byId.delete(item.id);
           if (owned(item) && !item.done && (!prior || same(item,prior))) {
-            next.push(same(item,fresh) ? item : fresh); changed ||= !same(item,fresh);
+            next.push(same(item,fresh) ? item : {...fresh, memo: item.memo}); changed ||= !same(item,fresh);
             cache[item.id] = fresh;
           } else next.push(item);
         } else if (prior && owned(item) && !item.done && item.date >= day && same(item,prior)) {

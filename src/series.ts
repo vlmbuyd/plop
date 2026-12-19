@@ -62,11 +62,14 @@ export function saveOccurrences(all: Item[], draft: Item, original: Item | undef
   return result;
 }
 
-// Only mirror titles and explicit completion changes, never move the adjacent slice.
+// Mirror memo changes only for explicitly linked halves, never for inferred pairs.
 // Older imported pairs have no link. Only accept an explicit, unique continuation.
 export function syncOvernightEdits(before: Item[], after: Item[]) {
   const old = new Map(before.map(x => [x.id, x]));
-  const edited = after.filter(x => old.has(x.id) && (old.get(x.id)!.title !== x.title || old.get(x.id)!.done !== x.done));
+  const edited = after.filter(x => {
+    const prior = old.get(x.id);
+    return prior && (prior.title !== x.title || prior.done !== x.done || prior.memo !== x.memo);
+  });
   if (!edited.length) return after;
   const changed = new Map(edited.map(x => [x.id, x]));
   const next = new Map(after.map(x => [x.id, x]));
@@ -105,8 +108,9 @@ export function syncOvernightEdits(before: Item[], after: Item[]) {
     const done = prior.done !== from.done ? from.done : other.done;
     const title = prior.title === from.title ? other.title : tail.continuationOf ? from.title : from.id === tail.id ? plain(from.title)
       : from.title.replace(/ (보기|하기)(?=\s|$)/, ' 이어 $1');
-    if (title.length <= 2000 && (other.title !== title || other.done !== done))
-      patch.set(other.id, {...other, title, done, updatedAt: from.updatedAt});
+    const memo = tail.continuationOf && prior.memo !== from.memo ? from.memo : other.memo;
+    if (title.length <= 2000 && (other.title !== title || other.done !== done || other.memo !== memo))
+      patch.set(other.id, {...other, title, done, memo, updatedAt: from.updatedAt});
   }
   return patch.size ? after.map(x => patch.get(x.id) ?? x) : after;
 }
