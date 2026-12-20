@@ -924,7 +924,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   async function bringToPlan(item: Item) {
     const records = itemsRef.current;
     if (!records.some(x => x.id === item.id && x.updatedAt === item.updatedAt) || !canPlanItem(item, chatDate)) return false;
-    return commit(records.map(x => x.id === item.id ? {...x, kind: 'task' as const, date: chatDate, time: '', updatedAt: new Date().toISOString()} : x), '선택한 날짜로 옮겼어요.');
+    return commit(records.map(x => x.id === item.id ? dateTask(x, chatDate) : x), dateLabel(chatDate) + ' 할 일로 옮겼어요.');
   }
   const [chatChanged, setChatChanged] = useState<string[]>([]);
   useEffect(() => { if (!chatChanged.length) return; const id = window.setTimeout(() => setChatChanged([]), 2600); return () => clearTimeout(id); }, [chatChanged]);

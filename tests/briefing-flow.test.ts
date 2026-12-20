@@ -125,7 +125,7 @@ for (const answer of ['아직 남겨 두기', '네']) test('chat asks before mar
 
 test('manual planning reopens with briefing off, brings notes and backlog, and preserves fixed deadlines', async t => {
   t.mock.timers.enable({apis:['Date'],now});
-  const old={...blank('2026-11-01'),title:'오래 남은 일',category:'프로젝트'};
+  const old={...blank('2026-11-01'),time:'15:00',duration:45,title:'오래 남은 일',memo:'링크 확인',category:'프로젝트'};
   const note={...blank(''),title:'떠오른 아이디어',kind:'note' as const};
   const due={...blank('2026-12-15'),title:'지원 마감',category:'취업',deadline:true,dueTime:'18:00'};
   setup([old,note,due],false);
@@ -135,12 +135,25 @@ test('manual planning reopens with briefing off, brings notes and backlog, and p
     const planner=within(await ui.findByRole('region',{name:'함께 보는 시간표'}));
     assert.equal(ui.queryByRole('dialog'),null);
     fireEvent.click(planner.getByText('할 일 가져오기'));
-    fireEvent.click(planner.getByRole('button',{name:'오래 남은 일 선택한 날에 추가'}));
+    fireEvent.click(planner.getByRole('button',{name:'오래 남은 일 오늘 할 일로 옮기기'}));
     await waitFor(()=>assert.equal(read()[0].date,day));
-    fireEvent.click(planner.getByRole('button',{name:'떠오른 아이디어 선택한 날에 추가'}));
+    const untimed = within(planner.getByRole('list',{name:'오늘 할 일'}));
+    assert.ok(untimed.getByRole('checkbox',{name:'오래 남은 일 완료'}));
+    assert.equal(read()[0].time,'');
+    assert.equal(read()[0].memo,old.memo);
+    assert.equal(read()[0].duration,old.duration);
+    assert.equal(read()[0].id,old.id);
+    assert.equal(planner.queryByRole('button',{name:'오래 남은 일 오늘 할 일로 옮기기'}),null);
+    fireEvent.click(planner.getByRole('button',{name:'다음 날 시간표'}));
+    assert.equal(planner.queryByRole('list',{name:'오늘 할 일'}),null);
+    fireEvent.click(planner.getByRole('button',{name:'떠오른 아이디어 내일 할 일로 옮기기'}));
     await waitFor(()=>assert.equal(read()[1].kind,'task'));
+    assert.equal(read()[1].date,'2026-12-10');
+    assert.equal(read()[1].time,'');
+    assert.ok(within(planner.getByRole('list',{name:'내일 할 일'})).getByText(note.title));
+    fireEvent.click(planner.getByRole('button',{name:'전날 시간표'}));
     assert.equal(read().length,3);assert.deepEqual(read()[2],due);
-    assert.equal(planner.queryByRole('button',{name:'지원 마감 선택한 날에 추가'}),null);
+    assert.equal(planner.queryByRole('button',{name:'지원 마감 오늘 할 일로 옮기기'}),null);
     fireEvent.click(planner.getByRole('button',{name:'시간표에서 크게 보기'}));
     fireEvent.click(ui.getByRole('button',{name:'플롭'}));
     assert.ok(await ui.findByRole('region',{name:'함께 보는 시간표'}));

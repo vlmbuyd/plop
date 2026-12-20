@@ -89,6 +89,9 @@ function alldayAt(x: number, y: number, allowDate: boolean) {
     if (el.dataset.lane === 'date' && !allowDate) continue;
     const r = el.getBoundingClientRect();
     if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+      // On small screens the date target can scroll behind the timetable.
+      const tray = el.closest('.chat-task-tray')?.getBoundingClientRect();
+      if (tray && (y < tray.top || y >= tray.bottom)) continue;
       return {el, date: el.dataset.alldayDate!, due: el.dataset.lane === 'due'};
     }
   }

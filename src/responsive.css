@@ -25,6 +25,9 @@
   .mobile-chat-tabs button[aria-pressed=true] {background:var(--surface-3);border-color:var(--line);color:var(--text)}
   .chat-workspace > .chat-plan,.chat-workspace > .agent-page {flex:1;min-width:0;min-height:0;width:100%}
   .chat-workspace.is-planning > .agent-page {display:none}
+  /* Keep the bottom task tray clear while choosing tasks. */
+  .app:has(.chat-workspace.is-planning) > .toast {bottom:auto;top:16vh}
+  .app:has(.chat-workspace.is-planning) .pending-nudge {bottom:auto;top:26vh}
   .chat-workspace:not(.is-planning) > .chat-plan {display:none}
   .chat-plan-timeline {min-height:120px}
   .chat-task-tray {flex-basis:200px;min-height:100px}

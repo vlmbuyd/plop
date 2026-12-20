@@ -371,14 +371,23 @@
 .chat-plan.is-week .tl-day .tl-task-count { display:none; }
 .chat-task-tray { display:flex; flex-direction:column; flex:0 0 clamp(180px,30%,240px); min-width:0; min-height:0; padding:16px 12px; border-right:1px solid var(--line); transition:background .15s; }
 .chat-task-tray[data-returning] { background:#80d8ba16; box-shadow:inset 0 0 0 1px #80d8ba55; }
-.chat-task-tray header { display:flex; align-items:center; gap:8px; padding:0 3px 12px; }
+.chat-plan-day > header { display:flex; align-items:center; gap:8px; padding:0 3px 12px; }
 .chat-task-tray h2 { font-size:13px; font-weight:600; }
 .chat-task-count { font-size:11px; color:var(--muted); }
 .chat-task-tray p { font-size:11px; color:var(--muted); margin:10px 3px; line-height:1.6; }
 .chat-plan-capture { display:flex; align-items:center; border:1px solid color-mix(in srgb,var(--now) 17%,transparent); background:color-mix(in srgb,var(--now) 2%,transparent); border-radius:12px; padding:4px; flex:none; }
 .chat-plan-capture input { min-width:0; width:100%; border:0; background:none; box-shadow:none; padding:8px 6px; font-size:12px; }
 .chat-plan-list { flex:1; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:#ffffff18 transparent; padding:0 2px 10px; }
-.chat-plan-list ul { display:flex; flex-direction:column; gap:7px; }
+.chat-plan-day { display:flex; flex-direction:column; min-height:0; max-height:calc(100% - 115px); border-radius:12px; }
+.chat-plan-day > header small { margin-left:auto; color:var(--muted); font-size:11px; white-space:nowrap; }
+.chat-plan-day[data-receiving] { outline:1px dashed color-mix(in srgb,var(--now) 55%,transparent); outline-offset:4px; }
+.chat-plan-day:is([data-drop-here],[data-receiving]) .chat-drop-hint { color:var(--now); }
+.chat-plan-day[data-drop-here] { outline:2px solid var(--now); background:color-mix(in srgb,var(--now) 9%,transparent); }
+.chat-plan-untimed { max-height:min(34dvh,340px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#ffffff22 transparent; }
+.chat-plan-untimed:not(:empty) { margin-top:10px; }
+.chat-plan-untimed li { scroll-margin-block-start:16px; }
+.chat-task-tray .plan-import { margin-top:4px; }
+.chat-task-tray ul { display:flex; flex-direction:column; gap:7px; }
 .chat-task-tray li[data-item-id] { display:flex; align-items:flex-start; gap:8px; border-radius:11px; background:color-mix(in srgb,var(--c-bg) 65%,transparent); padding:11px 9px; max-width:100%; border:1px solid color-mix(in srgb,var(--c-bd) 18%,transparent); }
 .chat-task-tray li[data-item-id] input { flex:none; margin-top:2px; }
 .chat-task-tray li[data-item-id] button { flex:1; min-width:0; border:0; background:none; padding:0; color:var(--c-fg); font-size:12px; line-height:1.6; cursor:grab; text-align:left; overflow-wrap:anywhere; }
@@ -393,15 +402,30 @@
 .plan-disclosure[open] > summary svg { transform:rotate(90deg); }
 .plan-disclosure input[type=search] { width:100%; font-size:11px; margin-bottom:10px; }
 .chat-plan-pool li { display:flex; gap:6px; align-items:center; padding:9px 2px; border-bottom:1px solid #ffffff06; }
+.chat-plan-pool [data-draggable] { cursor:grab; user-select:none; touch-action:pan-y; }
 .chat-plan-pool li > div { flex:1; min-width:0; display:grid; gap:4px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .chat-plan-pool small { font-size:10px; color:var(--muted); }
-.chat-plan-pool button { flex:none; width:27px; height:27px; border:1px solid #ffffff15; border-radius:8px; }
+.chat-plan-pool .plan-bring {
+  flex:none; min-height:30px; padding:5px 9px; font-size:11.5px; font-weight:500;
+  border:1px solid color-mix(in srgb,var(--now) 16%,transparent); border-radius:9px;
+  background:color-mix(in srgb,var(--now) 8%,transparent); color:var(--now); cursor:pointer;
+}
+.plan-bring:hover { background:color-mix(in srgb,var(--now) 16%,transparent); }
+.plan-bring:active { transform:scale(.96); }
+@media (prefers-reduced-motion:no-preference) {
+  .chat-plan-untimed li { animation:rise-in .22s var(--ease-out); }
+}
 .chat-plan-ask { display:flex; align-items:center; justify-content:center; gap:6px; font-size:11px; color:color-mix(in srgb,var(--now) 55%,var(--text)); border:1px solid color-mix(in srgb,var(--now) 16%,transparent); background:color-mix(in srgb,var(--now) 4%,transparent); padding:10px 5px; border-radius:10px; margin-top:10px; flex:none; }
 .chat-workspace > .agent-page { flex:1 1 38%; min-width:300px; width:auto; }
 @container planner (max-width:500px) {
   .chat-plan-body { flex-direction:column-reverse; }
   .chat-task-tray { flex:0 1 200px; min-height:130px; border-right:0; border-top:1px solid var(--line); padding:10px 14px; }
-  .chat-task-tray header { display:none; }
+  .chat-plan .chat-task-tray { overflow-y:auto; scrollbar-width:thin; }
+  .chat-plan-day { flex:none; max-height:none; }
+  .chat-plan-day > header { padding-bottom:6px; }
+  .chat-plan-day .chat-plan-untimed { max-height:none; }
+  .chat-task-tray .chat-plan-list { flex:none; overflow:visible; }
+  .chat-plan-pool .plan-bring { min-height:36px; padding-inline:14px; }
   .chat-plan-ask { align-self:flex-end; padding:6px 10px; margin-top:5px; }
 }
 .agent .daru-identity { margin-right:auto; }
