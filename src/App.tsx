@@ -18,7 +18,7 @@ import {
 import {classify} from './rules';
 import {Birthdays} from './components/Birthdays';
 import {birthdaysNear, isBirthday} from './birthdays';
-import {duplicateOccurrence, saveOccurrences, type RepeatChoice} from './series';
+import {duplicateOccurrence, moveMonthOccurrence, saveOccurrences, type RepeatChoice} from './series';
 import type {NewCategory} from './components/EditorOptions';
 import {greeting, organizeAll, routineMessage} from './agent';
 import {displayName, dueSlot, retireMemories, refreshMemory, shouldRelearn, type Routine} from './profile';
@@ -98,6 +98,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const [location, setLocation] = useState('');
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const listLayout = prefs.taskLayout === 'list';
+  const monthOpen = section === 'calendar' && !listLayout && mode === 'month';
   const [deleting, setDeleting] = useState<Item>();
   const cancelDelete = useCallback(() => setDeleting(undefined), []);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -441,6 +442,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   }
 
   function describeMove(next: Item, before: Item) {
+    if (next.spanDays && next.date !== before.date) return shortDate(next.date) + '부터 ' + shortDate(addDays(next.date, next.spanDays - 1)) + '까지로 옮겼어요.';
     if (next.spanDays !== before.spanDays && !next.time) return next.spanDays ? '종료일을 '+shortDate(addDays(next.date,next.spanDays-1))+'로 바꿨어요.' : '하루 일정으로 바꿨어요.';
     const where = next.time ? `${dateLabel(next.date)} ${next.time}–${endTime(next)}` : `${dateLabel(next.date)} ${isDue(next) ? '마감' : '할 일'}`;
     const resized = next.date === before.date && !!before.time && !!next.time
@@ -450,12 +452,14 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   }
 
   async function moveCommit(next: Item, before: Item) {
-    if (next.kind === before.kind && next.date === before.date && next.time === before.time && next.duration === before.duration && next.deadline === before.deadline && next.spanDays === before.spanDays && next.priority === before.priority) return;
+    if (next.kind === before.kind && next.date === before.date && next.time === before.time && next.duration === before.duration && next.deadline === before.deadline && next.spanDays === before.spanDays && next.priority === before.priority && next.monthly === before.monthly) return;
     if (!isDailyPlan(before) && itemsRef.current.find(x => x.id === before.id)?.updatedAt !== before.updatedAt) {
       showToast('일정이 변경됐어요. 다시 확인해 주세요.');
       return;
     }
-    const list = replace(next);
+    const list = monthOpen && before.date && next.date && before.time === next.time
+      ? moveMonthOccurrence(itemsRef.current, before, next)
+      : replace(next);
     if (list === itemsRef.current) return;
     const saved = await commit(list, describeMove(next, before));
     if (saved && itemsRef.current.includes(next)) hapticStep();
@@ -1145,7 +1149,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
         </div>
       )}
 
-      {drag.view?.moving && !((panelVisible || section === 'chat') && drag.view.returnable) && <div className="panel-trash" data-trash="" aria-hidden="true">
+      {drag.view?.moving && (!monthOpen || panelVisible) && !((panelVisible || section === 'chat') && drag.view.returnable) && <div className="panel-trash" data-trash="" aria-hidden="true">
         <Icon name="trash" size={21}/><span>놓으면 삭제</span>
       </div>}
       {ghost && drag.view && (

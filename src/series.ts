@@ -1,4 +1,4 @@
-import {addDays, minutes, splitAtMidnight, validDate, weekday, type Item} from './domain';
+import {addDays, daysBetween, minutes, splitAtMidnight, validDate, weekday, type Item} from './domain';
 
 /** Finite local occurrences. Each can be moved, skipped or completed independently. */
 export type Repeat = 'once' | 'daily' | 'weekdays' | 'weekly';
@@ -19,6 +19,17 @@ export function repeatDates(start: string, {mode, count}: RepeatChoice) {
 
 export function laterInSeries(x: Item, start: Item) {
   return !!start.seriesId && x.id !== start.id && x.seriesId === start.seriesId && !x.done && x.date > start.date;
+}
+
+/** A calendar move shifts both sides of midnight, but never other repetitions. */
+export function moveMonthOccurrence(items: Item[], before: Item, next: Item): Item[] {
+  const shift = daysBetween(before.date, next.date);
+  const head = before.continuationOf ?? before.id;
+  return items.map(x => {
+    if (x.id === before.id) return next;
+    if (!shift || x.google || (x.id !== head && x.continuationOf !== head)) return x;
+    return {...x, date: addDays(x.date, shift), updatedAt: next.updatedAt};
+  });
 }
 
 /** Copy just this occurrence, linking overnight halves only to each other. */

@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {addDays, changeTime, minutes, shortDate, weekdayName, type DragMode, type Item} from './domain';
+import {addDays, changeTime, daysBetween, inMonthView, minutes, shortDate, weekdayName, type DragMode, type Item} from './domain';
 import {isDaily, routineIcon} from './daily';
 import {isDue} from './reminders';
 import {DAY, NEXT_MORNING, snap, type Scale} from './timeline';
@@ -19,6 +19,7 @@ type Session = {
   lastX: number;
   lastY: number;
   grab: number;
+  monthOffset: number;
   column: HTMLElement | null;
   offset: number;
   touch: boolean;
@@ -89,6 +90,8 @@ function alldayAt(x: number, y: number, allowDate: boolean) {
     if (el.dataset.lane === 'date' && !allowDate) continue;
     const r = el.getBoundingClientRect();
     if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+      const grid = el.closest('.m-viewport')?.getBoundingClientRect();
+      if (grid && (y < grid.top || y >= grid.bottom)) continue;
       // On small screens the date target can scroll behind the timetable.
       const tray = el.closest('.chat-task-tray')?.getBoundingClientRect();
       if (tray && (y < tray.top || y >= tray.bottom)) continue;
@@ -112,12 +115,26 @@ export function useDrag(options: Options) {
   const ghost = useRef<HTMLDivElement>(null);
   const cancelSession = useRef<(() => void) | null>(null);
   const target = useRef<HTMLElement | null>(null);
+  const range = useRef<HTMLElement[]>([]);
   function highlight(el: HTMLElement | null, y?: number) {
     if (target.current !== el) {
       target.current?.removeAttribute('data-drop-here');
       target.current?.style.removeProperty('--drop-y');
+      for (const day of range.current) day.removeAttribute('data-drop-range');
+      range.current = [];
       target.current = el;
       el?.setAttribute('data-drop-here', '');
+      const span = session.current?.item.spanDays;
+      if (el?.dataset.lane === 'month' && span) {
+        const first = addDays(el.dataset.alldayDate!, -session.current!.monthOffset);
+        const last = addDays(first, span - 1);
+        for (const day of document.querySelectorAll<HTMLElement>('[data-lane="month"][data-allday-date]')) {
+          if (day.dataset.alldayDate! >= first && day.dataset.alldayDate! <= last) {
+            day.setAttribute('data-drop-range', '');
+            range.current.push(day);
+          }
+        }
+      }
     }
     if (el && y !== undefined) el.style.setProperty('--drop-y', y + 'px');
   }
@@ -128,7 +145,17 @@ export function useDrag(options: Options) {
     const y = Math.max(6, Math.min(window.innerHeight - card.offsetHeight - 6, s.lastY + 9));
     card.style.transform = `translate3d(${x}px,${y}px,0)`;
     const hit = s.preview;
-    const label = s.trash ? '놓으면 버려져요' : s.listDrop ? s.listDrop.date ? `${shortDate(s.listDrop.date)}에 놓기` : isDue(s.item) || s.item.kind === 'event' || s.item.done ? '날짜를 유지해야 하는 일정이에요' : '날짜 없이 모아 두기' : s.returning ? '시간 미정으로' : hit ? `${shortDate(hit.date)} (${weekdayName(hit.date)}) ${target.current?.dataset.lane === 'due' ? '마감' : hit.time || '시간 미정'}` : '';
+    const lane = target.current?.dataset.lane;
+    let label = '';
+    if (s.trash) label = '놓으면 버려져요';
+    else if (s.listDrop?.date) label = shortDate(s.listDrop.date) + '에 놓기';
+    else if (s.listDrop) label = isDue(s.item) || s.item.kind === 'event' || s.item.done ? '날짜를 유지해야 하는 일정이에요' : '날짜 없이 모아 두기';
+    else if (s.returning) label = '시간 미정으로';
+    else if (hit) {
+      label = shortDate(hit.date) + ' (' + weekdayName(hit.date) + ')';
+      if (lane === 'month' && hit.spanDays) label = shortDate(hit.date) + ' – ' + shortDate(addDays(hit.date, hit.spanDays - 1));
+      if (lane !== 'month') label += ' ' + (lane === 'due' ? '마감' : hit.time || '시간 미정');
+    }
     if (card.lastElementChild && card.lastElementChild.textContent !== label) card.lastElementChild.textContent = label;
   }
   useLayoutEffect(() => {
@@ -180,7 +207,13 @@ export function useDrag(options: Options) {
         const allday = overPanel ? null : alldayAt(x, y, s.source === 'panel' && canDateTask(s.item));
         const column = overPanel || allday ? null : columnAt(x, y);
         if (s.source === 'panel') highlight(allday?.el ?? column?.el ?? null, column ? y - column.rect.top : undefined);
-        if (allday?.el.dataset.lane === 'date') {
+        if (allday?.el.dataset.lane === 'month') {
+          // Keep the grabbed day under the pointer, including the middle of a span.
+          const date = addDays(allday.date, -s.monthOffset);
+          preview = {...s.item, date, updatedAt: new Date().toISOString()};
+          // An explicit drop from the panel should stay visible even for a short task.
+          if (!inMonthView(preview)) preview.monthly = true;
+        } else if (allday?.el.dataset.lane === 'date') {
           preview = dateTask(s.item, allday.date);
         } else if (allday) {
           // Moving a deadline between days keeps its precise time. The task row has no time.
@@ -280,7 +313,7 @@ export function useDrag(options: Options) {
       return;
     }
     const next = s.preview;
-    if (commit && next && (next.kind !== s.item.kind || next.date !== s.item.date || next.time !== s.item.time || next.duration !== s.item.duration || next.deadline !== s.item.deadline || next.priority !== s.item.priority)) {
+    if (commit && next && (next.kind !== s.item.kind || next.date !== s.item.date || next.time !== s.item.time || next.duration !== s.item.duration || next.deadline !== s.item.deadline || next.priority !== s.item.priority || next.monthly !== s.item.monthly)) {
       opts.current.onCommit(next, s.item);
     }
   }
@@ -327,8 +360,10 @@ export function useDrag(options: Options) {
       const rect = column.getBoundingClientRect();
       grab = Math.max(0, Math.min(item.duration, opts.current.scale.minute(e.clientY - rect.top) - offset - minutes(item.time)));
     }
+    const grabbedDay = item.spanDays && e.currentTarget.closest<HTMLElement>('.m-day, .m-list')?.dataset.date;
+    const monthOffset = grabbedDay ? daysBetween(item.date, grabbedDay) : 0;
     const s: Session = {
-      item, mode, source, grab, column, offset, started: false, preview: null,
+      item, mode, source, grab, monthOffset, column, offset, started: false, preview: null,
       startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
       touch: e.pointerType === 'touch',
     };

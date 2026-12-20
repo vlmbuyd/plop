@@ -6,6 +6,7 @@ import {useSwipe} from '../swipe';
 import {PriorityFlag, toneStyle} from './cards';
 import {Icon} from './Icon';
 import {isBirthday} from '../birthdays';
+import {isDaily} from '../daily';
 
 type Props = {
   drag?: import('../useDrag').Drag;
@@ -92,16 +93,27 @@ export function MonthView({drag, month, anchor, items, palette, onAgenda, onCrea
     dialog.current?.close?.();
     setMore('');
   };
-  const row = (x: Item) => (
-    <div key={x.id} data-item-id={x.id} className={`m-entry${x.done ? ' is-done' : ''}`} style={toneStyle(x, palette)}>
-      {isBirthday(x) ? <AnnualIcon item={x} size={14} /> : x.kind !== 'note' && <input type="checkbox" aria-label={`${x.title} 완료`} checked={x.done} onChange={() => onToggleDone(x)} />}
-      <button type="button" className="m-item" title={`${deadlineTime(x)} ${x.title}`.trim()}
-        onPointerDown={e => { if (!more && !isBirthday(x) && !x.google?.readOnly) drag?.begin(e,x,'move','panel'); }}
-        aria-label={`${x.title} 수정`} onClick={() => { if (more) closeMore(); onOpen(x); }}>
-        {isDue(x) && <b>마감 </b>}<PriorityFlag item={x} />{deadlineTime(x) && <span className="m-time">{deadlineTime(x)}</span>}<CategoryIcon item={x} />{x.title}
-      </button>
-    </div>
-  );
+  // Leave the dialog open on click, but expose the grid once a drag actually starts.
+  useLayoutEffect(() => {
+    if (more && drag?.view?.moving) closeMore();
+  }, [more, drag?.view?.moving]);
+
+  const row = (x: Item) => {
+    const movable = drag && !isBirthday(x) && !isDaily(x) && !x.google?.readOnly;
+    return (
+      <div key={x.id} data-item-id={x.id} data-moving={drag?.view?.id === x.id || undefined}
+        data-movable={movable || undefined}
+        onPointerDown={movable ? e => {
+          if (!(e.target as HTMLElement).closest('input')) drag.begin(e, x, 'move', 'panel');
+        } : undefined} className={`m-entry${x.done ? ' is-done' : ''}`} style={toneStyle(x, palette)}>
+        {isBirthday(x) ? <AnnualIcon item={x} size={14} /> : x.kind !== 'note' && <input type="checkbox" aria-label={`${x.title} 완료`} checked={x.done} onChange={() => onToggleDone(x)} />}
+        <button type="button" className="m-item" title={`${deadlineTime(x)} ${x.title}`.trim()}
+          aria-label={`${x.title} 수정`} onClick={() => { if (more) closeMore(); onOpen(x); }}>
+          {isDue(x) && <b>마감 </b>}<PriorityFlag item={x} />{deadlineTime(x) && <span className="m-time">{deadlineTime(x)}</span>}<CategoryIcon item={x} />{x.title}
+        </button>
+      </div>
+    );
+  };
 
   const t = today();
   return (
@@ -125,6 +137,7 @@ export function MonthView({drag, month, anchor, items, palette, onAgenda, onCrea
                     const label = longDate(date);
                     return (
                       <div key={date} role="gridcell" data-date={date} inert={buffer}
+                        data-allday-date={buffer ? undefined : date} data-lane="month"
                         className={`m-day${date.startsWith(displayedMonth) ? '' : ' is-outside'}${date === t ? ' is-today' : ''}`}
                         onClick={e => { if (e.target === e.currentTarget) onCreate(date); }}>
                         <div className="m-top">
@@ -150,7 +163,7 @@ export function MonthView({drag, month, anchor, items, palette, onAgenda, onCrea
         </div>
       </div>
       {more && (
-        <dialog className="m-list" ref={dialog} aria-label={`${longDate(more)} 일정`} onCancel={closeMore}
+        <dialog className="m-list" data-date={more} ref={dialog} aria-label={`${longDate(more)} 일정`} onCancel={closeMore}
           onClick={e => {
             const r = e.currentTarget.getBoundingClientRect();
             if (e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) closeMore();
