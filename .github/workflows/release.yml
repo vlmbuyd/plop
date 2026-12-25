@@ -1,11 +1,41 @@
-name: macOS candidate
+name: macOS release
+# A new version on main is tested, built, tagged and published. A version that already has a tag is skipped.
 on:
   push:
+    branches: [main]
     tags: ['v*']
 permissions:
   contents: read
+# The newest main replaces a release still in progress. A tag pushed by hand runs on its own.
+concurrency:
+  group: ${{ github.ref_type == 'tag' && github.ref || 'macos-release' }}
+  cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="v$version"
+          release=true
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+          else
+            tagged="$(git ls-remote --tags origin "refs/tags/$tag")"
+            if [ -n "$tagged" ]; then release=false; fi
+          fi
+          if [ "$release" = true ]; then grep -q "^## $version " RELEASE-NOTES.md; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "$tag release=$release"
   build:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +45,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
       - run: npm run pack:mac
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -40,7 +69,7 @@ jobs:
             release/SHA256SUMS.txt
           retention-days: 7
   release:
-    needs: build
+    needs: [plan, build]
     if: vars.DARU_SIGNED_RELEASE_ENABLED != 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -51,13 +80,27 @@ jobs:
         with:
           name: daru-unsigned-mac
           path: release
-      # Draft only. Installed apps update after the owner publishes the draft.
-      - name: Create draft release
+      - name: Check files and take this version's notes
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          for file in "plop-$version-arm64.dmg" "plop-$version-x64.dmg" "plop-$version-arm64.zip" "plop-$version-x64.zip" "Daru-$version-arm64.zip" "Daru-$version-x64.zip"; do
+            test -s "release/$file"
+            grep -q " $file\$" release/SHA256SUMS.txt
+          done
+          (cd release && sha256sum --check --strict SHA256SUMS.txt)
+          awk -v heading="## $version " '/^## /{on = index($0, heading) == 1} on' RELEASE-NOTES.md > notes.md
+          test -s notes.md
+      # Installed apps update from the latest release. The files upload before the release becomes public,
+      # and publishing creates the tag on this commit when it does not exist yet.
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --draft --title "plop $GITHUB_REF_NAME" --notes-file RELEASE-NOTES.md
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: gh release create "$TAG" release/* --target "$GITHUB_SHA" --latest --title "plop $TAG" --notes-file notes.md
   signed-release:
-    if: vars.DARU_SIGNED_RELEASE_ENABLED == 'true'
+    if: vars.DARU_SIGNED_RELEASE_ENABLED == 'true' && github.ref_type == 'tag'
     environment: release-review
     runs-on: macos-latest
     permissions:
