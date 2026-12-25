@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {addDays, blank, splitAtMidnight, today, type Item} from '../src/domain';
-import {moveMonthOccurrence} from '../src/series';
+import {moveOccurrence} from '../src/series';
 import {PREFS_KEY} from '../src/prefs';
 
 test('moving either side of midnight keeps the pair together and other repetitions unchanged', () => {
@@ -10,7 +10,7 @@ test('moving either side of midnight keeps the pair together and other repetitio
   const [head, tail] = splitAtMidnight(start, 'tail');
   const other = {...head, id: 'other', date: '2027-01-06'};
   for (const part of [head, tail]) {
-    const moved = moveMonthOccurrence([head, tail, other], part, {...part, date: addDays(part.date, 1)});
+    const moved = moveOccurrence([head, tail, other], part, {...part, date: addDays(part.date, 1)});
     assert.deepEqual(moved.map(x => [x.date, x.time, x.duration]), [
       ['2026-12-31', '23:30', 30], ['2027-01-01', '00:00', 45], ['2027-01-06', '23:30', 30],
     ]);

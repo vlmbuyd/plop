@@ -1,5 +1,5 @@
 import {memoryInput, type MemoryInput} from './memoryPolicy';
-import {blank, categories, categoryLabel, categoryName, isCustomCategory, overlaps, validate, type CategoryLabels, type Item} from './domain';
+import {blank, categories, categoryLabel, categoryName, isCustomCategory, overlaps, validate, wholeOf, type CategoryLabels, type Item} from './domain';
 import {inputCategoryLabels} from './prefs';
 import {classify} from './rules';
 import type {Draft} from './commands';
@@ -25,7 +25,10 @@ const defaults = modelCategories({});
 
 export function actionToDraft(action: RawAction, shared: Item[], all: Item[], index = 0, source = 'ChatGPT 제안', allowed: ReadonlyMap<string, string> = defaults): Draft | undefined {
   if (!action || typeof action !== 'object') return undefined;
-  const target = action.op !== 'create' && typeof action.id === 'string' ? shared.find(item => item.id === action.id) : undefined;
+  const found = action.op !== 'create' && typeof action.id === 'string' ? shared.find(item => item.id === action.id) : undefined;
+  // Editing an evening that runs past midnight changes the whole item, not just the part before 24:00.
+  const whole = found && wholeOf(all, found);
+  const target = whole?.id === found?.id ? whole : found;
   if (action.op === 'delete' && target) return {
     key: 'delete-' + target.id, line: '삭제', item: target, before: target, remove: true, warnings: [],
   };

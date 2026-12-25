@@ -171,7 +171,7 @@ test('early hours share real records across columns, including drag, resize, edi
       assert.equal((dialog().getByLabelText('날짜') as HTMLInputElement).value, date);
       assert.equal((dialog().getByLabelText('시작') as HTMLInputElement).value, '23:15');
       assert.equal((dialog().getByLabelText('종료') as HTMLInputElement).value, '01:30');
-      assert.ok(dialog().getByText(/자정을 기준으로/));
+      assert.ok(dialog().getByText(/다음 날 01:30까지 하나의 일정/));
       assert.ok(dialog().getByText(/다른 일정과 시간이 겹쳐요/));
       await save('자정 넘기는 작업');
       const parts = () => records().filter(x => x.title === '자정 넘기는 작업');

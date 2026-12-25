@@ -13,6 +13,7 @@ import {isDue, addDays, categoryLabel, categoryName, deadlineTime, endTime, kore
 import {categorySet, inputCategoryLabels, type CategorySet} from './prefs';
 import {applyCategoryOps, categoryCommand, moveToCategory, readCategoryOps, resolveMove, type CategoryCommand} from './categoryOps';
 import {applyDrafts, needsReview, openIssues, planInput, type Draft} from './commands';
+import {undoOf} from './chatChanges';
 import {describeDraft, modelCategories, readSuggestion, replyObject} from './modelActions';
 import {backlog, byTime, organize, overdue, plan, urgency, urgencyLabel} from './rules';
 import type {ChatEntry, Chip, Undo} from './chatStore';
@@ -256,7 +257,7 @@ function apply(items: Item[], drafts: Draft[]): Pick<AgentReply, 'next' | 'undo'
     const next = applyDrafts(items, drafts);
     return {
       next,
-      undo: {previous: drafts.filter(d => d.before).map(d => d.before!), added: drafts.filter(d => !d.before).map(d => d.item.id)},
+      undo: undoOf(items, next),
       changes: drafts.map(describeDraft),
     };
   } catch (e) {

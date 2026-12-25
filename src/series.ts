@@ -1,4 +1,4 @@
-import {addDays, daysBetween, minutes, splitAtMidnight, validDate, weekday, type Item} from './domain';
+import {addDays, daysBetween, minutes, overnightPairs, placeItem, splitAtMidnight, validDate, weekday, wholeOf, type Item} from './domain';
 
 /** Finite local occurrences. Each can be moved, skipped or completed independently. */
 export type Repeat = 'once' | 'daily' | 'weekdays' | 'weekly';
@@ -18,18 +18,27 @@ export function repeatDates(start: string, {mode, count}: RepeatChoice) {
 }
 
 export function laterInSeries(x: Item, start: Item) {
-  return !!start.seriesId && x.id !== start.id && x.seriesId === start.seriesId && !x.done && x.date > start.date;
+  return !!start.seriesId && x.id !== start.id && x.continuationOf !== start.id && x.seriesId === start.seriesId && !x.done && x.date > start.date;
 }
 
-/** A calendar move shifts both sides of midnight, but never other repetitions. */
-export function moveMonthOccurrence(items: Item[], before: Item, next: Item): Item[] {
-  const shift = daysBetween(before.date, next.date);
-  const head = before.continuationOf ?? before.id;
-  return items.map(x => {
-    if (x.id === before.id) return next;
-    if (!shift || x.google || (x.id !== head && x.continuationOf !== head)) return x;
-    return {...x, date: addDays(x.date, shift), updatedAt: next.updatedAt};
-  });
+/** A move can start from the full item or from either half. The result is always the full item. */
+export function wholeMove(items: Item[], before: Item, next: Item): Item {
+  const whole = wholeOf(items, before);
+  if (whole.id === before.id && whole.duration === before.duration) return next;
+  // The same clock time means a move between days, so keep the evening it started on relative to the drop.
+  const between = next.time === before.time && !!next.date;
+  return {...next, id: whole.id, continuationOf: whole.continuationOf, studyLog: whole.studyLog, duration: whole.duration,
+    ...(between ? {date: addDays(whole.date, daysBetween(before.date, next.date)), time: whole.time} : {}),
+    ...(next.deadline === before.deadline ? {deadline: whole.deadline, dueTime: whole.dueTime} : {})};
+}
+
+/** Moves both sides of midnight together, but never other repetitions. */
+export const moveOccurrence = (items: Item[], before: Item, next: Item) => placeItem(items, wholeMove(items, before, next));
+
+/** The selected item with its other half, for removing one occurrence. */
+export function withoutOccurrence(items: Item[], selected: Item): Item[] {
+  const pair = overnightPairs(items).get(selected.id);
+  return items.filter(x => x.id !== selected.id && x !== pair?.head && x !== pair?.tail);
 }
 
 /** Copy just this occurrence, linking overnight halves only to each other. */
@@ -61,10 +70,7 @@ export function saveOccurrences(all: Item[], draft: Item, original: Item | undef
     first.seriesId = crypto.randomUUID();
     first.routine = true;
   }
-  const result = all.filter(x => !(choice.stop && original && laterInSeries(x, original)));
-  const index = result.findIndex(x => x.id === draft.id);
-  if (index !== -1) result[index] = first;
-  else result.push(...splitAtMidnight(first, crypto.randomUUID()));
+  const result = placeItem(all.filter(x => !(choice.stop && original && laterInSeries(x, original))), first);
   for (const date of dates.slice(1)) {
     const copy = {...first, continuationOf: undefined, date, id: crypto.randomUUID(), done: false, source: '반복 일정',
       google: undefined, studyLog: undefined, sleepWakeDate: undefined};

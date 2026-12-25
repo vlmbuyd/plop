@@ -1,11 +1,11 @@
 import {occasion} from '../periodTask';
 import {PeriodStrip} from './PeriodStrip';
-import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
-  addDays, blank, changeTime, clock, deadlineTime, endTime, layoutDay, longDate, minutes, nowMinutes, shortDate, today, weekdayName,
+  addDays, blank, canSplit, changeTime, clock, deadlineTime, endLabel, endTime, layoutDay, longDate, minutes, nowMinutes, overnightPairs, placeItem, shortDate, splitAtMidnight, today, weekdayName,
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
-import {canDateTask} from '../useDrag';
+import {canCrossMidnight, canDateTask} from '../useDrag';
 import {isDailyPlan, routineIcon} from '../daily';
 import {isDue} from '../reminders';
 import {isBirthday} from '../birthdays';
@@ -400,10 +400,9 @@ export function Timeline(props: Props) {
     timer = window.requestAnimationFrame(edgeScroll);
   }
 
-  function rangePreview(draft: Item, offset: number, place: Place) {
+  function rangePreview(draft: Item, minute: number, place: Place) {
     if (!range) return null;
     const {start, end} = span(range);
-    const minute = offset + minutes(draft.time);
     const part = scale.visible(minute, minute + draft.duration);
     if (!part) return null;
     const top = scale.y(part.start), height = Math.max(14, scale.y(part.end) - top - 2);
@@ -416,11 +415,15 @@ export function Timeline(props: Props) {
   }
 
   const dragged = drag.view?.source === 'panel' ? null : drag.view;
-  const withPreview = (list: Item[]) => {
-    if (!dragged) return list;
-    const rest = list.filter(x => x.id !== dragged.id);
-    return dragged.item ? [...rest, dragged.item] : rest;
-  };
+  // Each column draws its own day. An item past midnight is held as two parts here and drawn as one card below.
+  const {records, pairs} = useMemo(() => {
+    const placed = !dragged ? items
+      : dragged.item ? placeItem(items, dragged.item, dragged.item.id + '-next')
+      : items.filter(x => x.id !== dragged.id);
+    const records = placed.flatMap(x => x.time && canSplit(x) ? splitAtMidnight(x, x.id + '-next') : [x]);
+    return {records, pairs: overnightPairs(records)};
+  }, [items, dragged?.id, dragged?.item]);
+  const isHeld = (x: Item) => !!dragged && (pairs.get(x.id)?.head.id ?? x.id) === dragged.id;
   // Visible days plus `buffer` days on each side; the strip slides by --swipe-x.
   const all = [
     ...Array.from({length: props.buffer}, (_, i) => addDays(dates[0], i - props.buffer)),
@@ -435,7 +438,7 @@ export function Timeline(props: Props) {
     transform: `translateX(calc(${-props.buffer / all.length * 100}% + var(--swipe-x, 0px)))`,
   };
   const lastDate = scale.nextMorningOpen ? addDays(all[all.length - 1], 1) : all[all.length - 1];
-  const shown = withPreview(items).filter(x => x.kind !== 'note' && x.date >= all[0] && x.date <= lastDate);
+  const shown = records.filter(x => x.kind !== 'note' && x.date >= all[0] && x.date <= lastDate);
 
   function nudge(e: React.KeyboardEvent, x: Item) {
     if (!e.altKey || !x.time) return;
@@ -445,10 +448,10 @@ export function Timeline(props: Props) {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         const d = e.key === 'ArrowUp' ? -step : step;
         next = e.shiftKey
-          ? changeTime(x, 'resize', x.date, minutes(x.time) + x.duration + d)
-          : changeTime(x, 'move', x.date, minutes(x.time) + d);
+          ? changeTime(x, 'resize', x.date, minutes(x.time) + x.duration + d, canCrossMidnight(x))
+          : changeTime(x, 'move', x.date, minutes(x.time) + d, canCrossMidnight(x));
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        next = changeTime(x, 'move', addDays(x.date, e.key === 'ArrowLeft' ? -1 : 1), minutes(x.time));
+        next = changeTime(x, 'move', addDays(x.date, e.key === 'ArrowLeft' ? -1 : 1), minutes(x.time), canCrossMidnight(x));
       } else return;
     } catch {
       e.preventDefault();
@@ -458,60 +461,78 @@ export function Timeline(props: Props) {
     props.onNudge(next, x, !!e.currentTarget.closest('[data-next-date]'));
   }
 
-  function timedCard(x: Item, place: Place, offset: number, columnDate: string) {
-    const start = offset + minutes(x.time), end = start + x.duration;
-    const limit = offset ? scale.lastMinute : DAY;
-    const part = scale.visible(start, Math.min(end, limit));
-    if (!part) return null;
-    const top = scale.y(part.start), height = Math.min(scale.y(limit) - top, Math.max(18, scale.y(part.end) - top - 2));
-    const label = offset ? `다음 날 ${x.title}` : x.title;
-    const isDragging = dragged?.id === x.id;
+  function timedCard(part: Item, place: Place, offset: number, columnDate: string) {
+    const pair = pairs.get(part.id), x = pair?.whole ?? part;
+    const isTail = pair?.tail === part, isHead = pair?.head === part;
+    // With the early hours open, one card runs through midnight.
+    const joined = isHead && scale.nextMorningOpen;
+    const start = offset + minutes(part.time), end = start + (joined ? x.duration : part.duration);
+    const limit = offset || joined ? scale.lastMinute : DAY;
+    const visible = scale.visible(start, Math.min(end, limit));
+    if (!visible) return null;
+    const top = scale.y(visible.start), height = Math.min(scale.y(limit) - top, Math.max(18, scale.y(visible.end) - top - 2));
+    const label = isTail ? `전날부터 이어진 ${x.title}` : offset ? `다음 날 ${x.title}` : x.title;
+    const times = isTail ? `전날 ${x.time}–${endTime(part)}` : `${x.time}–${endLabel(x)}`;
     const compact = height < 38;
     const style = {...toneStyle(x, palette), top, height, ...columnStyle(place)};
     return (
-      <div key={x.id} data-item-id={x.id} data-next-date={offset ? x.date : undefined} style={style}
+      <div key={part.id} data-item-id={part.id} data-next-date={offset ? part.date : undefined} style={style}
         data-routine={!x.color && !!routineIcon(x) || undefined}
-        className={`ev ev-${x.kind}${x.date === now.date ? ' is-current-date' : ''}${props.highlightIds?.includes(x.id) ? ' is-updated' : ''}${x.done ? ' is-done' : ''}${isDailyPlan(x) ? ' is-planned' : ''}${compact ? ' is-compact' : ''}${isDragging ? ' is-dragging' : ''}`}>
+        className={`ev ev-${x.kind}${part.date === now.date ? ' is-current-date' : ''}${props.highlightIds?.includes(part.id) ? ' is-updated' : ''}${x.done ? ' is-done' : ''}${isDailyPlan(x) ? ' is-planned' : ''}${compact ? ' is-compact' : ''}${isHeld(part) ? ' is-dragging' : ''}${isTail ? ' from-yesterday' : ''}${isHead && end >= limit ? ' into-tomorrow' : ''}`}>
         <div className="ev-face">
-          <button type="button" className="ev-body" title={x.title + "  " + x.time + "–" + endTime(x)} aria-label={`${label} 수정`} disabled={busy}
+          <button type="button" className="ev-body" title={x.title + "  " + times} aria-label={`${label} 수정`} disabled={busy}
             onPointerDown={e => drag.begin(e, x, 'move', 'timeline')} onClick={() => props.onOpen(x)} onKeyDown={e => nudge(e, x)}>
             <span className="ev-title"><RoutineIcon item={x} />{x.title}{isDailyPlan(x) && <small>예정</small>}</span>
-            <span className="ev-meta">{x.time}–{endTime(x)} <CategoryTag item={x} labels={props.categoryLabels} /><Flags item={x} /></span>
+            <span className="ev-meta">{times} <CategoryTag item={x} labels={props.categoryLabels} /><Flags item={x} /></span>
           </button>
           {x.kind !== 'note' && <input type="checkbox" className="ev-check" checked={x.done} disabled={busy}
             aria-label={`${label} 완료`} onChange={() => props.onToggleDone(x)} />}
-          <span className="ev-grip ev-grip-top" aria-hidden="true" title="시작 시간 조절"
-            onPointerDown={e => drag.begin(e, x, 'resize-start', 'timeline')} />
+          {!isTail && <span className="ev-grip ev-grip-top" aria-hidden="true" title="시작 시간 조절"
+            onPointerDown={e => drag.begin(e, x, 'resize-start', 'timeline')} />}
           {end <= limit && <span className="ev-grip ev-grip-bottom" aria-hidden="true" title="종료 시간 조절"
             onPointerDown={e => drag.begin(e, x, 'resize', 'timeline')} />}
         </div>
         <button type="button" className="ev-overlap" aria-label={`${label} 시간에 일정 추가`}
           title="클릭하면 같은 시간에 추가해요. 위아래로 끌어 시간을 정할 수 있어요."
-          disabled={!ready || busy} onPointerDown={e => beginRange(e, columnDate, x)}
+          disabled={!ready || busy} onPointerDown={e => beginRange(e, columnDate, joined ? x : part)}
           onClick={e => {
-            if (!e.detail || !skipClick.current) props.onCreate(x.date, x.time, x.duration);
+            if (!e.detail || !skipClick.current) props.onCreate(part.date, part.time, joined ? x.duration : part.duration);
           }} />
       </div>
     );
   }
 
-  function timedItems(columnDate: string, offset: number) {
-    const date = offset ? addDays(columnDate, 1) : columnDate;
-    const list = shown.filter(x => x.date === date && x.time && (!offset || minutes(x.time) < NEXT_MORNING));
+  /** Today's cards and, when opened, tomorrow's early hours share one layout so nothing overlaps at midnight. */
+  function timedItems(columnDate: string) {
+    const tomorrow = addDays(columnDate, 1);
+    const starts = new Map<string, number>();
+    const add = (x: Item, offset: number) => { starts.set(x.id, offset + minutes(x.time)); return x; };
+    const day = shown.filter(x => x.date === columnDate && x.time).map(x => add(x, 0));
+    const early = !scale.nextMorningOpen ? [] : shown.filter(x => x.date === tomorrow && x.time && minutes(x.time) < NEXT_MORNING
+      && pairs.get(x.id)?.tail !== x).map(x => add(x, DAY));
     let draft: Item | undefined;
     if (range?.column === columnDate) {
-      const selected = span(range);
-      const start = Math.max(offset, selected.start), end = Math.min(offset ? scale.lastMinute : DAY, selected.end);
-      if (end > start) {
-        draft = {...range.draft, date, time: clock(start - offset), duration: end - start};
-        list.push(draft);
+      const {start, end} = span(range);
+      const until = Math.min(scale.lastMinute, end);
+      if (until > start) {
+        draft = {...range.draft, duration: until - start};
+        starts.set(draft.id, start);
+        (start < DAY ? day : early).push(draft);
       }
     }
-    const layout = layoutDay(list.filter(x => x.id !== dragged?.id));
-    return list.map(x => {
-      const place = layout.get(x.id) ?? {column: 0, columns: 1};
-      return x === draft ? rangePreview(x, offset, place) : timedCard(x, place, offset, columnDate);
+    const lengths = [...day, ...early].filter(x => !isHeld(x)).map(x => {
+      const pair = scale.nextMorningOpen ? pairs.get(x.id) : undefined;
+      return pair?.head === x ? {...x, duration: pair.whole.duration} : x;
     });
+    const layout = layoutDay(lengths, x => starts.get(x.id)!);
+    const card = (x: Item, offset: number) => {
+      const place = layout.get(x.id) ?? {column: 0, columns: 1};
+      return x === draft ? rangePreview(x, starts.get(x.id)!, place) : timedCard(x, place, offset, columnDate);
+    };
+    return <>
+      {day.map(x => card(x, 0))}
+      {scale.nextMorningOpen && <div className="tl-next-items">{early.map(x => card(x, DAY))}</div>}
+    </>;
   }
 
   const hours = Array.from({length: scale.lastMinute / 60}, (_, h) => h).filter(h => !scale.active || h < fold.start || h >= fold.end);
@@ -558,7 +579,7 @@ export function Timeline(props: Props) {
           <div className="tl-strip" style={strip}>
           {all.map(d => {
             const tomorrow = addDays(d, 1);
-            const hidden = scale.active ? items.filter(x => x.date === d && inFold(x, fold) && !scale.visible(minutes(x.time), minutes(x.time) + x.duration)).length : 0;
+            const hidden = scale.active ? records.filter(x => x.date === d && inFold(x, fold) && !scale.visible(minutes(x.time), minutes(x.time) + x.duration)).length : 0;
             return (
               <div key={d} {...offscreen(d)} className={`tl-col${d === now.date ? ' is-today' : ''}${d === props.taskDate ? ' is-task-date' : ''}`} data-col-date={inView.has(d) ? d : undefined}>
                 {hours.map(h => {
@@ -579,8 +600,7 @@ export function Timeline(props: Props) {
                     aria-label={`${fold.start}시–${fold.end}시 펼치기, 숨긴 일정 ${hidden}개`}>
                     <span>{fold.start}–{fold.end}시{hidden ? ` (${hidden})` : ''}</span>
                   </button>}
-                {timedItems(d, 0)}
-                {scale.nextMorningOpen && <div className="tl-next-items">{timedItems(d, DAY)}</div>}
+                {timedItems(d)}
                 {d === now.date && scale.visible(now.minute, now.minute + 1) &&
                   <div className="now-line" style={{top: scale.y(now.minute)}} aria-hidden="true" />}
                 {scale.nextMorningOpen && tomorrow === now.date && now.minute < NEXT_MORNING &&

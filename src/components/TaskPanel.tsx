@@ -6,7 +6,7 @@ import {canArrange} from '../listOrder';
 import {PlopRipple, usePlopRipple} from './PlopRipple';
 import {CategoryIcon} from './CategoryIcon';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {addDays, endTime, categoryKey, categoryLabel, colorOf, daysBetween, deadlineTime, isDue, nowMinutes, shortDate, today, weekdayName, type CategoryColors, type CategoryLabels, type Item} from '../domain';
+import {addDays, endLabel, categoryKey, categoryLabel, colorOf, daysBetween, deadlineTime, foldOvernight, isDue, nowMinutes, shortDate, today, weekdayName, type CategoryColors, type CategoryLabels, type Item} from '../domain';
 import {byTime} from '../rules';
 import {isPanelTask, routineIcon} from '../daily';
 import type {PanelView} from '../prefs';
@@ -138,7 +138,7 @@ export function TaskPanel(props: Props) {
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [date]);
   const lists = useMemo(() => {
-    const items = birthdaysNear(props.items, now);
+    const items = birthdaysNear(foldOvernight(props.items), now);
     const limit = addDays(now, UPCOMING_DAYS);
     const notes = items.filter(x => !x.date && !x.done && (collectionOnly ? x.kind === 'note' || x.kind === 'task' : x.kind === 'note')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const late = unfinished(items, now).filter(x => !collectionOnly || !!x.date);
@@ -191,7 +191,7 @@ export function TaskPanel(props: Props) {
     view === 'upcoming' ? '앞으로 일주일 동안 특별한 일정이 없어요.' : '등록된 할 일이 없어요.';
   function row(x: Item) {
     const meta = x.kind === 'note' ? '' : view === 'backlog' ? (x.date ? daysLate(x.date, now) + '일 지남' : '날짜 미정')
-      : view === 'today' && x.spanDays ? shortDate(x.date)+' – '+shortDate(lastDay(x)) : view === 'today' ? [x.time && x.time + '–' + endTime(x), isDue(x) && deadlineTime(x) && deadlineTime(x) + ' 마감'].filter(Boolean).join(' · ') || '시간 미정'
+      : view === 'today' && x.spanDays ? shortDate(x.date)+' – '+shortDate(lastDay(x)) : view === 'today' ? [x.time && x.time + '–' + endLabel(x), isDue(x) && deadlineTime(x) && deadlineTime(x) + ' 마감'].filter(Boolean).join(' · ') || '시간 미정'
       : [dateLabel(x.date), deadlineTime(x)].filter(Boolean).join(' ');
     return <li key={x.id} className={'task' + (x.done ? ' is-done' : '') + (drag.view?.id === x.id ? ' is-drag-source' : '')} style={toneStyle(x, palette)}
       onPointerDown={e => { if (!x.spanDays && removable(x) && !(e.target as HTMLElement).closest('input,.task-act')) drag.begin(e, x, 'move', 'panel'); }}

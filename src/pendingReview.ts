@@ -12,6 +12,7 @@ export function pendingRows(items: Item[], day: string, minute: number): Pending
   const yesterday = addDays(day, -1);
   const continuations = new Set(items.filter(x => x.date === day && x.time === '00:00' && x.kind !== 'note')
     .map(x => JSON.stringify([x.title, x.source, x.updatedAt])));
+  const linked = new Set(items.filter(x => x.date === day && x.time === '00:00').map(x => x.continuationOf));
   const rows: PendingRow[] = [];
   for (const item of items) {
     if (item.done || item.kind === 'note' || (item.date !== day && item.date !== yesterday)) continue;
@@ -21,7 +22,7 @@ export function pendingRows(items: Item[], day: string, minute: number): Pending
     if (end < 0 || end > minute || end >= 1440) continue;
     // The first half of a split record isn't a separate midnight reminder.
     if (!due && item.date === yesterday && end === 0 && ((isDaily(item) && item.id.endsWith(':bed'))
-      || continuations.has(JSON.stringify([item.title, item.source, item.updatedAt])))) continue;
+      || linked.has(item.id) || continuations.has(JSON.stringify([item.title, item.source, item.updatedAt])))) continue;
     rows.push({item, end, key: JSON.stringify([item.id, day, end])});
   }
   return rows.sort((a, b) => Number(isDue(b.item)) - Number(isDue(a.item)) || b.end - a.end);

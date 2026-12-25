@@ -1,5 +1,5 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {addDays, categoryKey, categoryLabel, mondayOf, shortDate, today, weekdayName, type Item, type CategoryColors, type CategoryLabels} from '../domain';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {addDays, categoryKey, categoryLabel, foldOvernight, mondayOf, shortDate, today, weekdayName, type Item, type CategoryColors, type CategoryLabels} from '../domain';
 import {lastDay,occursOn,workItem} from '../periodTask';
 import {useImeEnter} from '../useImeEnter';
 import {Flags, toneStyle} from './cards';
@@ -28,7 +28,8 @@ type Props = {
   onDate: (date: string) => void; onOpen: (item: Item) => void; onToggle: (item: Item) => void;
   onCapture: (text: string, date: string) => Promise<string>;
 };
-export function TaskListView({scope='day',onScope,date,items,palette,labels,ready=true,drag,onMove,onDate,onOpen,onToggle,onCapture}: Props) {
+export function TaskListView({scope='day',onScope,date,items:records,palette,labels,ready=true,drag,onMove,onDate,onOpen,onToggle,onCapture}: Props) {
+  const items = useMemo(() => foldOvernight(records), [records]);
   const content = useRef<HTMLDivElement>(null);
   const [text,setText] = useState(''), [message,setMessage] = useState('');
   const [working,setWorking] = useState(false);

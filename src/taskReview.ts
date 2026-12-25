@@ -1,4 +1,4 @@
-import {addDays, isDue, minutes, type Item} from './domain';
+import {addDays, isDue, minutes, overnightPairs, splitAtMidnight, type Item} from './domain';
 import {lastDay,workItem} from './periodTask';
 import {firstGap, reservations} from './morningPlan';
 import {urgency} from './rules';
@@ -58,14 +58,19 @@ export function applyReview(items: Item[], profile: Profile, day: string, minute
   const slots = week(items, profile, day);
   const stamp = new Date().toISOString();
   const next: Item[] = [];
-  for (const x of items) {
-    const change = updates.get(x.id);
-    if (!change) { next.push(x); continue; }
-    if (JSON.stringify(change.item) !== JSON.stringify(x)) stale();
+  const pairs = overnightPairs(items);
+  for (const record of items) {
+    const pair = pairs.get(record.id);
+    // What continues after midnight follows the decision made on its evening.
+    if (pair?.tail === record && !updates.has(record.id) && updates.has(pair.head.id)) continue;
+    const change = updates.get(record.id);
+    if (!change) { next.push(record); continue; }
+    const x = pair?.head === record ? pair.whole : record;
+    if (![x, record].some(y => JSON.stringify(change.item) === JSON.stringify(y))) stale();
     const updated = {...x, updatedAt: stamp};
     switch (change.action) {
       case 'remove': break;
-      case 'done': next.push({...updated, done: true}); break;
+      case 'done': next.push(...(x === record ? [{...updated, done: true}] : splitAtMidnight({...updated, done: true}, pair!.tail.id))); break;
       case 'memo':
         next.push({...updated, kind: 'note', spanDays: undefined, date: '', time: '', deadline: false, dueTime: undefined});
         break;

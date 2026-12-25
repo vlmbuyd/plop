@@ -12,13 +12,13 @@ import {ItemContextMenu} from './components/ItemContextMenu';
 import {Select} from './components/Select';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  addDays, blank, inMonthView, datesTitle, nowMinutes, endTime, mondayOf, modeLabels, overlaps, parse, rangeTitle, shiftAnchor, shortDate, swipeLabel, today, visibleDates,
+  addDays, blank, inMonthView, datesTitle, nowMinutes, endLabel, foldOvernight, mondayOf, modeLabels, overlaps, parse, placeItem, rangeTitle, shiftAnchor, shortDate, swipeLabel, today, visibleDates, wholeOf,
   type CalendarMode, type Item,
 } from './domain';
 import {classify} from './rules';
 import {Birthdays} from './components/Birthdays';
 import {birthdaysNear, isBirthday} from './birthdays';
-import {duplicateOccurrence, moveMonthOccurrence, saveOccurrences, type RepeatChoice} from './series';
+import {duplicateOccurrence, saveOccurrences, wholeMove, withoutOccurrence, type RepeatChoice} from './series';
 import type {NewCategory} from './components/EditorOptions';
 import {greeting, organizeAll, routineMessage} from './agent';
 import {displayName, dueSlot, retireMemories, refreshMemory, shouldRelearn, type Routine} from './profile';
@@ -438,15 +438,15 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
       time: parsed.time && !overlaps({...note, time: parsed.time, duration: parsed.duration}, itemsRef.current) ? parsed.time : '',
       duration: parsed.time ? parsed.duration : note.duration, updatedAt: new Date().toISOString(),
     };
-    void commit(replace(task), `‘${task.title}’ 할 일로 바꿨어요.`);
+    void commit(placeItem(itemsRef.current, task), `‘${task.title}’ 할 일로 바꿨어요.`);
   }
 
   function describeMove(next: Item, before: Item) {
     if (next.spanDays && next.date !== before.date) return shortDate(next.date) + '부터 ' + shortDate(addDays(next.date, next.spanDays - 1)) + '까지로 옮겼어요.';
     if (next.spanDays !== before.spanDays && !next.time) return next.spanDays ? '종료일을 '+shortDate(addDays(next.date,next.spanDays-1))+'로 바꿨어요.' : '하루 일정으로 바꿨어요.';
-    const where = next.time ? `${dateLabel(next.date)} ${next.time}–${endTime(next)}` : `${dateLabel(next.date)} ${isDue(next) ? '마감' : '할 일'}`;
+    const where = next.time ? `${dateLabel(next.date)} ${next.time}–${endLabel(next)}` : `${dateLabel(next.date)} ${isDue(next) ? '마감' : '할 일'}`;
     const resized = next.date === before.date && !!before.time && !!next.time
-      && next.duration !== before.duration && (next.time === before.time || endTime(next) === endTime(before));
+      && next.duration !== before.duration && (next.time === before.time || endLabel(next) === endLabel(before));
     const clash = overlaps(next, itemsRef.current) ? ' · 다른 일정과 겹쳐요' : '';
     return where + (resized ? '로 길이를 바꿨어요' : next.time ? '로 옮겼어요' : '에 옮겼어요') + clash;
   }
@@ -457,12 +457,12 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
       showToast('일정이 변경됐어요. 다시 확인해 주세요.');
       return;
     }
-    const list = monthOpen && before.date && next.date && before.time === next.time
-      ? moveMonthOccurrence(itemsRef.current, before, next)
-      : replace(next);
-    if (list === itemsRef.current) return;
-    const saved = await commit(list, describeMove(next, before));
-    if (saved && itemsRef.current.includes(next)) hapticStep();
+    // Whichever half was grabbed, the item before and after midnight moves as one.
+    const items = itemsRef.current;
+    next = wholeMove(items, before, next);
+    if (!isDaily(next) && !items.some(x => x.id === next.id)) return;
+    const saved = await commit(placeItem(items, next), describeMove(next, wholeOf(items, before)));
+    if (saved && itemsRef.current.some(x => x.id === next.id && x.updatedAt === next.updatedAt)) hapticStep();
     return saved;
   }
 
@@ -502,7 +502,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
   const taskDate = mode !== 'day' && taskSelection?.anchor === anchor ? taskSelection.date : anchor;
   const taskCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const item of items) {
+    for (const item of foldOvernight(items)) {
       if (isPanelTask(item) && !occasion(item) && !item.done) {
         for (let i=0;i<(item.spanDays||1);i++) {
           const d=i?addDays(item.date,i):item.date;
@@ -513,7 +513,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
     return counts;
   }, [items]);
   const calendarItems = useMemo(() => birthdaysNear(items, anchor), [items, anchor]);
-  const monthlyItems = useMemo(() => calendarItems.filter(inMonthView), [calendarItems]);
+  const monthlyItems = useMemo(() => foldOvernight(calendarItems).filter(inMonthView), [calendarItems]);
   const first = dates[0];
   const timelineItems = useMemo(() => {
     if (!isTimeline(mode) || !profileReady || !ready) return items;
@@ -684,7 +684,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
       setBirthdays({initial: itemsRef.current.find(x => x.id === item.id) ?? item});
       return;
     }
-    setEditing({item: {...item}, isNew, warnings, selection, returnTo: document.activeElement as HTMLElement | null});
+    setEditing({item: {...(isNew ? item : wholeOf(itemsRef.current, item))}, isNew, warnings, selection, returnTo: document.activeElement as HTMLElement | null});
   }
 
   function closeEditor() {
@@ -750,7 +750,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
     }
     const item = original ?? (editing?.item.id === x.id ? editing.item : x);
     if (!isDaily(item) && !item.seriesId) {
-      if (original && await commit(before.filter(y => y.id !== x.id), `‘${original.title}’ 삭제했어요.`)) closeEditor();
+      if (original && await commit(withoutOccurrence(before, original), `‘${original.title}’ 삭제했어요.`)) closeEditor();
       return;
     }
     if (!skipPlan && !scope) { setDeleting(item); return; }
@@ -923,7 +923,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
     const proposal = morningEntry(text.trim(), records, chatDate);
     if (typeof proposal === 'string') return proposal;
     if (records.some(x => x.date === chatDate && titleKey(x.title) === titleKey(proposal.item.title))) return '이미 선택한 날짜에 있어요.';
-    return await commit([...records, proposal.item], '할 일을 담았어요.') ? '' : '저장하지 못했어요. 다시 시도해 주세요.';
+    return await commit(placeItem(records, proposal.item), '할 일을 담았어요.') ? '' : '저장하지 못했어요. 다시 시도해 주세요.';
   }
   async function bringToPlan(item: Item) {
     const records = itemsRef.current;
@@ -1028,7 +1028,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
                 if (!item.title.trim()) return '할 일을 입력해 주세요.';
                 item.date ||= date;
                 item.category ??= classify(item.title, itemsRef.current);
-                const saved = await commit([...itemsRef.current, item], '할 일을 담았어요.');
+                const saved = await commit(placeItem(itemsRef.current, item), '할 일을 담았어요.');
                 if (saved && item.date !== date) jumpTo(item.date);
                 return saved ? '' : '저장하지 못했어요.';
               }} /> }

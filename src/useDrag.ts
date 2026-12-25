@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {addDays, changeTime, daysBetween, inMonthView, minutes, shortDate, weekdayName, type DragMode, type Item} from './domain';
+import {addDays, canSplit, changeTime, daysBetween, inMonthView, minutes, shortDate, weekdayName, type DragMode, type Item} from './domain';
 import {isDaily, routineIcon} from './daily';
 import {isDue} from './reminders';
 import {DAY, NEXT_MORNING, snap, type Scale} from './timeline';
@@ -84,6 +84,9 @@ export function dateTask(item: Item, date: string): Item {
   return {...item, kind: 'task', date, time: '', updatedAt: new Date().toISOString(),
     ...(isDue(item) && item.time && !item.dueTime ? {dueTime: item.time} : {})};
 }
+
+/** A deadline marks one moment, so only work with a length can run past midnight. */
+export const canCrossMidnight = (item: Item) => canSplit(item) && !isDue(item);
 
 function alldayAt(x: number, y: number, allowDate: boolean) {
   for (const el of document.querySelectorAll<HTMLElement>('[data-allday-date]')) {
@@ -226,20 +229,35 @@ export function useDrag(options: Options) {
           }
         } else if (column) {
           const point = scale.minute(y - column.rect.top);
+          const overnight = !!s.item.time && minutes(s.item.time) + s.item.duration > DAY;
+          if (canCrossMidnight(s.item) && (scale.nextMorningOpen || overnight)) {
+            // Counted from this column's midnight: below zero is the evening before.
+            const first = s.offset < 0 ? -DAY : 0;
+            const start = Math.max(first, Math.min(scale.lastMinute - 15, snap(point - s.grab)));
+            const days = Math.floor(start / DAY);
+            preview = changeTime(s.item, 'move', addDays(column.date, days), start - days * DAY, true);
+          } else {
           const morning = scale.nextMorningOpen && point >= DAY;
           const date = morning ? addDays(column.date, 1) : column.date;
           const start = snap(point - (morning ? DAY : 0) - s.grab);
           const latest = Math.min(DAY - s.item.duration, morning ? NEXT_MORNING - 15 : DAY - 15);
           preview = changeTime(s.item, 'move', date, Math.max(0, Math.min(latest, start)));
+          }
         }
       } else {
         const rect = s.column?.getBoundingClientRect();
         if (rect) {
           const begin = minutes(s.item.time), end = begin + s.item.duration;
           const at = snap(scale.minute(y - rect.top) - s.offset);
-          const limit = s.offset ? NEXT_MORNING : DAY;
-          const clamped = s.mode === 'resize-start' ? Math.max(0, Math.min(end - 15, limit - 15, at)) : Math.max(begin + 15, Math.min(limit, at));
-          preview = changeTime(s.item, s.mode, s.item.date, clamped);
+          const crosses = canCrossMidnight(s.item);
+          // Grabbed in tomorrow's column, today's column, or the opened early hours.
+          const limit = s.offset > 0 ? NEXT_MORNING : !crosses ? DAY : s.offset < 0 ? 2 * DAY : scale.lastMinute;
+          if (s.mode === 'resize' && end > limit && at >= limit) preview = s.item; // The end is out of view; leave it.
+          else {
+            const clamped = s.mode === 'resize-start' ? Math.max(0, Math.min(end - 15, Math.min(limit, DAY) - 15, at))
+              : Math.max(begin + 15, Math.min(limit, begin + DAY, at));
+            preview = changeTime(s.item, s.mode, s.item.date, clamped, crosses);
+          }
         }
       }
     } catch {
@@ -354,7 +372,7 @@ export function useDrag(options: Options) {
     e.stopPropagation();
     // The same record can be visible in two columns. Measure against the one actually grabbed.
     const column = source === 'timeline' ? e.currentTarget.closest<HTMLElement>('[data-col-date]') : null;
-    const offset = column && column.dataset.colDate !== item.date ? DAY : 0;
+    const offset = column ? daysBetween(column.dataset.colDate!, item.date) * DAY : 0;
     let grab = 0;
     if (column && mode === 'move') {
       const rect = column.getBoundingClientRect();

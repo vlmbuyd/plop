@@ -1,4 +1,4 @@
-import {parse, overlaps, validate, today, type Item} from './domain';
+import {overnightPairs, parse, overlaps, placeItem, validate, today, type Item} from './domain';
 import {classify} from './rules';
 import {inputCategoryLabels} from './prefs';
 
@@ -31,7 +31,7 @@ export function quickCommand(items: Item[], text: string): QuickResult {
   if (parsed.warnings.length) return unchanged(parsed.warnings[0] + ' 명확한 날짜·시간으로 다시 입력해 주세요.');
   if (overlaps(parsed.item, items)) return unchanged('같은 시간의 일정이 있어요. 다른 시간으로 입력하거나 시간표에서 확인해 주세요.');
   parsed.item.category ??= classify(parsed.item.title, items);
-  const next = [...items, parsed.item];
+  const next = placeItem(items, parsed.item);
   validate(next);
   return {items: next, reply: '저장했어요.', changed: true};
 }
@@ -104,10 +104,11 @@ export function applyDrafts(items: Item[], drafts: Draft[]) {
     return d.item.id;
   }));
   const byId = new Map(drafts.filter(d => !d.remove).map(d => [d.item.id, {...d.item, title: d.item.title.trim(), updatedAt: stamp}]));
-  const next = [
-    ...items.filter(x => !removed.has(x.id)).map(x => byId.get(x.id) ?? x),
-    ...[...byId.values()].filter(x => !items.some(y => y.id === x.id)),
-  ];
+  // Removing the evening also removes what continues after midnight.
+  const pairs = overnightPairs(items);
+  for (const id of [...removed]) if (pairs.get(id)?.head.id === id) removed.add(pairs.get(id)!.tail.id);
+  let next = items.filter(x => !removed.has(x.id));
+  for (const item of byId.values()) if (!removed.has(item.id)) next = placeItem(next, item);
   validate(next);
   return next;
 }

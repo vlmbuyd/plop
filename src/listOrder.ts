@@ -1,4 +1,4 @@
-import {isAnnual, isDue, validDate, type Item} from './domain';
+import {addDays, daysBetween, isAnnual, isDue, overnightPairs, validDate, type Item} from './domain';
 import {isDaily, routineIcon} from './daily';
 
 export type ListDrop = {date: string; beforeId?: string};
@@ -17,14 +17,19 @@ export function arrangeList(items: Item[], id: string, target: ListDrop): Item[]
     if (isDue(item) || item.kind === 'event' || item.studyLog || item.continuationOf || item.done)
       throw Error('기한과 기록이 있는 일은 날짜를 유지해 주세요.');
     if (!item.date && !item.time) return items;
-    return items.map(x => x.id === id ? {...x, date: '', time: '', spanDays: undefined, listOrder: undefined, updatedAt: new Date().toISOString()} : x);
+    const pair = overnightPairs(items).get(id);
+    return items.filter(x => x !== pair?.tail).map(x => x.id === id ? {...x, duration: pair?.whole.duration ?? x.duration,
+      date: '', time: '', spanDays: undefined, listOrder: undefined, updatedAt: new Date().toISOString()} : x);
   }
   const peers = items.filter(x => x.id !== id && x.date === target.date && x.done === item.done && canArrange(x)).sort(compareListItems);
   const index = target.beforeId ? peers.findIndex(x => x.id === target.beforeId) : -1;
   peers.splice(index < 0 ? peers.length : index, 0, item);
   const ranks = new Map(peers.map((x, i) => [x.id, i]));
   const stamp = new Date().toISOString();
+  // What continues after midnight follows to the next day.
+  const tail = target.date === item.date ? undefined : overnightPairs(items).get(id)?.tail;
   const next = items.map(x => {
+    if (x === tail && x.id !== id) return {...x, date: addDays(x.date, daysBetween(item.date, target.date)), updatedAt: stamp};
     if (!ranks.has(x.id)) return x;
     const date = x.id === id ? target.date : x.date;
     const kind = x.id === id && x.kind === 'note' ? 'task' : x.kind;

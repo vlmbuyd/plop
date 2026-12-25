@@ -3,7 +3,7 @@ import {useImeEnter} from '../useImeEnter';
 import {Select} from './Select';
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  addDays, isBirthday, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
+  addDays, canSplit, isBirthday, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
 import {Icon} from './Icon';
@@ -79,8 +79,9 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
   const start = draft.time ? minutes(draft.time) : 0;
   const overnight = !!draft.time && start + draft.duration > 1440;
   const end = draft.time ? clock((start + draft.duration) % 1440) : '';
-  let conflict = overlaps(draft, items);
-  if (isNew && overnight && draft.date) {
+  // A sleep plan on the next day can still move, so only today's plans count as a clash.
+  let conflict = overlaps({...draft, duration: Math.min(draft.duration, 1440 - start)}, items);
+  if (overnight && draft.date) {
     const tomorrow = {...draft, date: addDays(draft.date, 1), time: '00:00', duration: start + draft.duration - 1440};
     conflict ||= overlaps(tomorrow, items.filter(x => !isDailyPlan(x)));
   }
@@ -114,8 +115,8 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
     }
     if (repeating && overnight) { setError('반복 일정은 자정 안에 끝나도록 시간을 정해 주세요.'); return; }
     if (next.time && !next.date) { setError('시간이 있으면 날짜도 골라 주세요.'); setDetails(true); return; }
-    if (!isNew && overnight) { setError('기존 일정은 자정까지만 수정할 수 있어요. 자정 이후는 새 일정으로 추가해 주세요.'); return; }
-    try { validate(isNew ? splitAtMidnight(next, next.id + '-next') : [next]); } catch (err) { setError((err as Error).message); return; }
+    if (!isNew && overnight && !canSplit(next)) { setError(next.google ? '가져온 일정은 자정까지만 수정할 수 있어요.' : '이 항목은 자정까지만 수정할 수 있어요.'); return; }
+    try { validate(splitAtMidnight(next, next.id + '-next')); } catch (err) { setError((err as Error).message); return; }
     onSave(next, repeat, pending?.key === next.category ? pending : undefined);
   }
 
@@ -309,7 +310,7 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
             </div>
           )}
 
-          {overnight && isNew && <p className="notice-box">다음 날 {end}까지예요. 자정을 기준으로 두 일정으로 나눠 저장해요.</p>}
+          {overnight && canSplit(draft) && <p className="notice-box">다음 날 {end}까지 하나의 일정으로 이어져요.</p>}
           {(warnings.length > 0 || conflict || collided || error) && (
             <div className="notice-box" role="alert">
               {warnings.map(w => <p key={w}>{w}</p>)}

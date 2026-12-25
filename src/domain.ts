@@ -77,6 +77,11 @@ export function blank(date = '', time = ''): Item {
 export const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 export const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 export const endTime = (item: Item) => clock(Math.min(1440, minutes(item.time) + item.duration));
+/** The end as it should be read, including one after midnight. */
+export const endLabel = (item: Item) => {
+  const end = minutes(item.time) + item.duration;
+  return end > 1440 ? '다음 날 ' + clock(end - 1440) : endTime(item);
+};
 
 const WEEKDAYS = '일월화수목금토';
 export const weekdayName = (date: string) => WEEKDAYS[weekday(date)];
@@ -211,15 +216,21 @@ export function parse(line: string, base = today(), labels: CategoryLabels = {})
   const special = source.match(/정오|자정/);
   if (range) {
     const a = readTime(range, 1), b = readTime(range, 6);
-    if (!a.half && b.half && b.hour !== 12) a.half = b.half;
-    if (!a.valid || !b.valid) warnings.push('시간 범위를 확인해 주세요.');
+    const inherited = !a.half && !!b.half && b.hour !== 12 && a.hour <= 12;
+    if (inherited) a.half = b.half;
+    const untilMidnight = b.hour === 24 && !b.minute;
+    if (!a.valid || !(b.valid || untilMidnight)) warnings.push('시간 범위를 확인해 주세요.');
     else {
       const starts = resolveTime(a);
       const start = starts[0];
-      const ends = resolveTime(b).flatMap(e => [e, e + 720, e + 1440]).sort((x, y) => x - y);
+      // ‘새벽 2시’ is never 14:00, so only an end without 오전/오후 may shift by half a day.
+      const ends = resolveTime(b).flatMap(e => b.half ? [e, e + 1440] : [e, e + 720, e + 1440]).sort((x, y) => x - y);
       const end = ends.find(e => e >= start + 15) ?? start + 60;
       item.duration = Math.min(1440, Math.max(15, Math.round((end - start) / 15) * 15));
-      const fitting = starts.filter(s => s + item.duration <= 1440);
+      // A clear start can run past midnight. A guessed 오전/오후 cannot.
+      const overnight = end > 1440 && starts.length === 1 && !inherited;
+      if (overnight) item.duration = Math.min(1440, end - start);
+      const fitting = overnight ? starts : starts.filter(s => s + item.duration <= 1440);
       if (fitting.length === 1) item.time = clock(fitting[0]);
       else if (!fitting.length) warnings.push('시간 범위를 확인해 주세요.');
       else { timeChoices = fitting.map(clock); warnings.push(AMBIGUOUS_HALF); }
@@ -271,6 +282,8 @@ export function parse(line: string, base = today(), labels: CategoryLabels = {})
 /** A night split at midnight can have a fragment as short as a minute. */
 export const isSleepSlice = (x: Item) => /^daily:\d{4}-\d{2}-\d{2}:(bed|sleep)$/.test(x.id)
   && (x.time === '00:00' || (!!x.time && minutes(x.time) + x.duration === 1440));
+/** Either side of midnight can be short, such as the last ten minutes of a long evening. */
+const isMidnightSlice = (x: Item) => !!x.time && ((!!x.continuationOf && x.time === '00:00') || minutes(x.time) + x.duration === 1440);
 
 export function validate(items: unknown): asserts items is Item[] {
   if (!Array.isArray(items)) throw Error('일정 파일 형식을 확인해 주세요.');
@@ -297,7 +310,7 @@ export function validate(items: unknown): asserts items is Item[] {
     if (!x || typeof x.id !== 'string' || ids.has(x.id) || typeof x.title !== 'string' || !x.title.trim() || x.title.length > 2000
       || !['task', 'event', 'note'].includes(x.kind) || typeof x.date !== 'string' || (x.date && !validDate(x.date))
       || typeof x.time !== 'string' || (x.time && (!x.date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)))
-      || !Number.isInteger(x.duration) || x.duration < (isSleepSlice(x) || x.google ? 1 : 15) || x.duration > 1440 || typeof x.done !== 'boolean'
+      || !Number.isInteger(x.duration) || x.duration < (isSleepSlice(x) || isMidnightSlice(x) || x.google ? 1 : 15) || x.duration > 1440 || typeof x.done !== 'boolean'
       || !['보통', '높음'].includes(x.priority) || ['list', 'tags', 'source', 'updatedAt'].some(k => typeof x[k] !== 'string'))
       throw Error('항목의 제목·날짜·시간을 확인해 주세요.');
     ids.add(x.id);
@@ -316,11 +329,10 @@ export function matches(x: Item, filter: string, base = today()) {
     || (filter === '시간 미정' && !!x.date && !x.time);
 }
 
-/** Keep each stored record on its actual calendar day. Only for new, local items. */
+/** Keep each stored record on its actual calendar day. Only for local items. */
 export function splitAtMidnight(item: Item, continuationId: string): Item[] {
   const remaining = item.time ? 1440 - minutes(item.time) : 1440;
   if (!item.date || item.duration <= remaining) return [item];
-  if (remaining < 15 || item.duration - remaining < 15) throw Error('자정 앞뒤로 각각 15분 이상이 되도록 시간을 조정해 주세요.');
   return [
     {...item, duration: remaining, deadline: false, dueTime: undefined},
     {...item, id: continuationId, continuationOf: item.id, date: addDays(item.date, 1), time: '00:00', duration: item.duration - remaining, studyLog: undefined},
@@ -328,17 +340,82 @@ export function splitAtMidnight(item: Item, continuationId: string): Item[] {
 }
 
 export function overlaps(item: Item, items: Item[]) {
-  return !!item.time && items.some(x => x.id !== item.id && !x.done && x.date === item.date && x.time
-    && minutes(item.time) < minutes(x.time) + x.duration && minutes(x.time) < minutes(item.time) + item.duration);
+  if (!item.time) return false;
+  const start = minutes(item.time), end = start + item.duration;
+  const next = item.date && end > 1440 ? addDays(item.date, 1) : '';
+  return items.some(x => {
+    if (x.id === item.id || x.continuationOf === item.id || x.done || !x.time) return false;
+    const from = minutes(x.time);
+    return (x.date === item.date && start < from + x.duration && from < end) || (!!next && x.date === next && from < end - 1440);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// One item across midnight
+//
+// Records stay one per calendar day, so reports, reminders and sync keep working.
+// An item that runs past midnight is two linked records; everything the person
+// sees or edits goes through the functions below, which treat the pair as one.
+// ---------------------------------------------------------------------------
+
+type OvernightPair = {head: Item; tail: Item; whole: Item};
+const DAILY_RECORD = /^daily:/;
+const joinPair = (head: Item, tail: Item): OvernightPair => ({head, tail, whole: {...head, duration: head.duration + tail.duration,
+  // Splitting moves the deadline to the part that ends the work.
+  deadline: tail.deadline, dueTime: tail.dueTime}});
+const continues = (head: Item, tail: Item) => tail.continuationOf === head.id && tail.time === '00:00' && !tail.google && !head.google
+  && !!head.time && !!head.date && minutes(head.time) + head.duration === 1440 && tail.date === addDays(head.date, 1);
+
+/** Linked pairs by the id of either half. An unlinked or separated record is never guessed to be a pair. */
+export function overnightPairs(items: Item[]) {
+  const pairs = new Map<string, OvernightPair>();
+  const tails = items.filter(x => x.continuationOf);
+  if (!tails.length) return pairs;
+  const wanted = new Set(tails.map(x => x.continuationOf));
+  const heads = new Map(items.filter(x => wanted.has(x.id)).map(x => [x.id, x]));
+  for (const tail of tails) {
+    const head = heads.get(tail.continuationOf!);
+    if (!head || pairs.has(head.id) || !continues(head, tail)) continue;
+    const pair = joinPair(head, tail);
+    pairs.set(head.id, pair);
+    pairs.set(tail.id, pair);
+  }
+  return pairs;
+}
+
+/** The full item behind either half, or the same item when it isn't split. */
+export function wholeOf(items: Item[], x: Item): Item {
+  return overnightPairs(items.filter(y => y.id === x.id || y.id === x.continuationOf || y.continuationOf === x.id)).get(x.id)?.whole ?? x;
+}
+
+/** One row per item for lists and counts: the evening it starts on, with its full length. */
+export function foldOvernight(items: Item[]): Item[] {
+  const pairs = overnightPairs(items);
+  if (!pairs.size) return items;
+  return items.flatMap(x => {
+    const pair = pairs.get(x.id);
+    return !pair ? [x] : pair.head.id === x.id ? [pair.whole] : [];
+  });
+}
+
+/** Imported events, daily routines and memos keep to one record. */
+export const canSplit = (x: Item) => !x.google && !DAILY_RECORD.test(x.id) && x.kind !== 'note';
+
+/** Save a whole item: adds, resizes or removes the part after midnight. Existing ids are kept. */
+export function placeItem(items: Item[], next: Item, tailId?: string): Item[] {
+  const tail = overnightPairs(items.filter(x => x.id === next.id || x.continuationOf === next.id)).get(next.id)?.tail;
+  const parts = canSplit(next) ? splitAtMidnight(next, tail?.id ?? tailId ?? crypto.randomUUID()) : [next];
+  if (!items.some(x => x.id === next.id)) return [...items, ...parts];
+  return items.flatMap(x => x.id === next.id ? parts : x.id === tail?.id ? [] : [x]);
 }
 
 export type DragMode = 'move' | 'resize' | 'resize-start';
 
-export function changeTime(item: Item, mode: DragMode, date: string, minute: number): Item {
+export function changeTime(item: Item, mode: DragMode, date: string, minute: number, overnight = false): Item {
   const next = {...item, updatedAt: new Date().toISOString()};
   minute = Math.round(minute / 15) * 15;
   if (mode === 'move') {
-    if (minute + item.duration > 1440) throw Error('다음 날까지 이어지는 이동은 아직 지원하지 않아요.');
+    if (!overnight && minute + item.duration > 1440) throw Error('자정 안에 끝나는 시간으로 옮겨 주세요.');
     if (minute < 0 || minute > 1425) throw Error('시작 시간을 확인해 주세요.');
     next.date = date;
     delete next.spanDays;
@@ -351,7 +428,7 @@ export function changeTime(item: Item, mode: DragMode, date: string, minute: num
       next.time = clock(minute);
       next.duration = end - minute;
     } else {
-      if (minute < start + 15 || minute > 1440) throw Error('종료는 시작보다 늦어야 해요.');
+      if (minute < start + 15 || minute > (overnight ? start + 1440 : 1440)) throw Error('종료는 시작보다 늦어야 해요.');
       next.duration = minute - start;
     }
   }
@@ -565,7 +642,7 @@ const progress = (total: number, done: number): Progress => ({total, done, rate:
 /** Tasks and completed tasks per date, built once for a whole view. */
 export function progressByDate(items: Item[]) {
   const map = new Map<string, {total: number; done: number}>();
-  for (const x of items) {
+  for (const x of foldOvernight(items)) {
     if (!counts(x)) continue;
     const row = map.get(x.date) ?? {total: 0, done: 0};
     row.total += 1;
@@ -580,7 +657,7 @@ export function progressByDate(items: Item[]) {
 
 export function rangeProgress(items: Item[], dates: string[]): Progress {
   const set = new Set(dates);
-  const list = items.filter(x => counts(x) && set.has(x.date));
+  const list = foldOvernight(items).filter(x => counts(x) && set.has(x.date));
   return progress(list.length, list.filter(x => x.done).length);
 }
 
@@ -609,8 +686,8 @@ export function streaks(dates: string[], at: (date: string) => Progress, until =
 }
 
 /** Side-by-side columns for overlapping timed items in one day. */
-export function layoutDay(items: Item[]) {
-  const sorted = [...items].sort((a, b) => a.time.localeCompare(b.time) || b.duration - a.duration);
+export function layoutDay(items: Item[], startOf = (x: Item) => minutes(x.time)) {
+  const sorted = [...items].sort((a, b) => startOf(a) - startOf(b) || b.duration - a.duration);
   const result = new Map<string, {column: number; columns: number}>();
   let cluster: Item[] = [], clusterEnd = -1, columnsEnd: number[] = [];
   const flush = () => {
@@ -619,7 +696,7 @@ export function layoutDay(items: Item[]) {
     columnsEnd = [];
   };
   for (const x of sorted) {
-    const start = minutes(x.time), end = start + x.duration;
+    const start = startOf(x), end = start + x.duration;
     if (start >= clusterEnd) { flush(); clusterEnd = end; } else clusterEnd = Math.max(clusterEnd, end);
     let column = columnsEnd.findIndex(e => e <= start);
     if (column < 0) { column = columnsEnd.length; columnsEnd.push(end); } else columnsEnd[column] = end;

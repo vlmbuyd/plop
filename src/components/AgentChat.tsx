@@ -19,7 +19,7 @@ import {
   loadChats, pushChat, readDraft, selectedChat, setChatReview, updateChat, useChats, useDraft,
   writeDraft, type ChatEntry, type Chip, type Undo,
 } from '../chatStore';
-import {appliedVersions, canUndo, previewChanges, staleReview} from '../chatChanges';
+import {appliedVersions, canUndo, previewChanges, staleReview, undoOf} from '../chatChanges';
 import {Icon} from './Icon';
 import {askAboutDeadlines, deadlineAnswer, pendingDeadline} from '../deadlineChat';
 import {addMemory, displayName} from '../profile';
@@ -422,7 +422,7 @@ export function AgentChat(props: Props) {
     if (!review || pending.has(id) || staleReview(itemsRef.current, review) || !selectedChat().review) return;
     try {
       const next = applyDrafts(itemsRef.current, review);
-      const undo: Undo = {previous: review.filter(d => d.before).map(d => d.before!), added: review.filter(d => !d.before).map(d => d.item.id)};
+      const undo = undoOf(itemsRef.current, next);
       await persist(next, () => {
         setChatReview(id);
         return say({text: review.every(d => d.remove) ? `일정 ${review.length}개를 삭제했어요.` : `${review.length}개 저장했어요.`,

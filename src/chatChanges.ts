@@ -2,6 +2,12 @@ import type {Item} from './domain';
 import type {Draft} from './commands';
 import type {ChatEntry, Undo} from './chatStore';
 
+/** Everything a write touched, including the part of an item that continues after midnight. */
+export function undoOf(before: Item[], after: Item[]): Undo {
+  const kept = new Set(after), known = new Set(before.map(x => x.id));
+  return {previous: before.filter(x => !kept.has(x)), added: after.filter(x => !known.has(x.id)).map(x => x.id)};
+}
+
 /** Re-sending an edited request must not silently repeat an earlier write. */
 export function previewChanges(before: Item[], next: Item[], undo: Undo): Draft[] {
   const byId = new Map(next.map(item => [item.id, item]));
