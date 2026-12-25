@@ -791,8 +791,8 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
     if (!skipPlan) { cancelDelete(); closeEditor(); }
   }
 
-  function createAt(date: string, time: string, duration = 60, deadline = false, selection?: SelectionRange) {
-    openEditor({...blank(date, time), ...(selection && {id: selection.draft.id}), duration, ...(deadline ? {priority: '높음' as const} : {}), ...(section === 'calendar' && mode === 'month' ? {kind: 'event' as const} : {})}, true, [], selection);
+  function createAt(date: string, time: string, duration = 60, deadline = false, selection?: SelectionRange, spanDays?: number) {
+    openEditor({...blank(date, time), ...(selection && {id: selection.draft.id}), duration, ...(spanDays ? {spanDays} : deadline ? {priority: '높음' as const} : {}), ...(section === 'calendar' && mode === 'month' ? {kind: 'event' as const} : {})}, true, [], selection);
   }
 
   // ---------------------------------------------------------------- model connection
@@ -1018,7 +1018,7 @@ export function App({initialSection = 'calendar'}: {initialSection?: Section} = 
             <div className="swipe-hint swipe-prev" aria-hidden="true"><Icon name="left" size={16} /><span /></div>
             <div className="swipe-hint swipe-next" aria-hidden="true"><span /><Icon name="right" size={16} /></div>
             <div className="cal-pane" ref={paneRef} data-swipe-pane="">
-            {listLayout && <TaskListView scope={prefs.listScope} onScope={listScope=>setPref({listScope})} date={taskDate} items={calendarItems} palette={prefs.palette} labels={prefs.categoryLabels} ready={ready && !busy} drag={drag} onMove={moveList}
+            {listLayout && <TaskListView scope={prefs.listScope} onScope={listScope=>setPref({listScope})} date={taskDate} items={calendarItems} palette={prefs.palette} labels={prefs.categoryLabels} ready={ready && !busy} drag={drag} onMove={moveList} onSpan={(next, before) => void moveCommit(next, before)}
               onDate={jumpTo} onOpen={x => openEditor(x)} onToggle={toggleDone}
               onCapture={async (text, date) => {
                 if (!date) return await addNotes('', [text.trim()]) ? '' : '저장하지 못했어요.';

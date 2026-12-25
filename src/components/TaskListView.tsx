@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {addDays, categoryKey, categoryLabel, foldOvernight, mondayOf, shortDate, today, weekdayName, type Item, type CategoryColors, type CategoryLabels} from '../domain';
-import {lastDay,occursOn,workItem} from '../periodTask';
+import {canSpan,lastDay,occursOn,spanLabel,workItem} from '../periodTask';
+import {useSpanDrag} from '../useSpanDrag';
 import {useImeEnter} from '../useImeEnter';
 import {Flags, toneStyle} from './cards';
 import {Icon} from './Icon';
@@ -12,6 +13,8 @@ import {canArrange, compareListItems, type ListDrop} from '../listOrder';
 import type {Drag} from '../useDrag';
 
 export type ListScope = 'day' | 'week';
+/** Appointments stay in the timetable, but a trip over several days belongs to every day it covers. */
+const listed = (x: Item) => workItem(x) || !!x.spanDays && x.kind === 'event';
 export function listRecords(items: Item[], date: string, scope: ListScope) {
   return items.filter(x => scope === 'day' ? occursOn(x,date) : lastDay(x) >= mondayOf(date) && x.date <= addDays(mondayOf(date),6))
     .sort((a,b) => a.date.localeCompare(b.date) || compareListItems(a,b));
@@ -25,16 +28,28 @@ type Props = {
   date: string; items: Item[]; palette: CategoryColors; labels: CategoryLabels;
   drag?: Drag;
   onMove?: (item: Item, target: ListDrop) => void;
+  onSpan?: (next: Item, before: Item) => void;
   onDate: (date: string) => void; onOpen: (item: Item) => void; onToggle: (item: Item) => void;
   onCapture: (text: string, date: string) => Promise<string>;
 };
-export function TaskListView({scope='day',onScope,date,items:records,palette,labels,ready=true,drag,onMove,onDate,onOpen,onToggle,onCapture}: Props) {
+/** The day card, or the date button above the day list, under the pointer. */
+function listDay(root: HTMLElement, x: number, y: number) {
+  return [...root.querySelectorAll<HTMLElement>('[data-list-date]')].find(el => {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  })?.dataset.listDate;
+}
+
+export function TaskListView({scope='day',onScope,date,items:records,palette,labels,ready=true,drag,onMove,onSpan,onDate,onOpen,onToggle,onCapture}: Props) {
   const items = useMemo(() => foldOvernight(records), [records]);
   const content = useRef<HTMLDivElement>(null);
   const [text,setText] = useState(''), [message,setMessage] = useState('');
   const [working,setWorking] = useState(false);
   const saving = useRef(false), input = useRef<HTMLInputElement>(null);
   const ripple = usePlopRipple();
+  const span = useSpanDrag({busy: !ready, dayAt: listDay, onChange: (next, before) => onSpan?.(next, before)});
+  const held = span.preview;
+  const inSpan = (d: string) => held && d >= held.date && d <= held.end ? ' in-span' : '';
   useTabScreenMotion(content, scope === 'day' ? 0 : 1);
   const week = Array.from({length:7},(_,i)=>addDays(mondayOf(date),i));
   useEffect(() => {
@@ -72,9 +87,12 @@ export function TaskListView({scope='day',onScope,date,items:records,palette,lab
     </button>
     {canArrange(x)&&<button type="button" className="list-grip" aria-label={x.title+' 이동'} title="끌어서 순서와 날짜 바꾸기 · 방향키로도 이동" disabled={!ready} onKeyDown={e=>keyboardMove(e,x)}><span aria-hidden="true">⠿</span></button>}
     <button type="button" className="icon-button list-task-edit" aria-label={x.title+' 수정'} onClick={()=>onOpen(x)}><Icon name="right" size={14}/></button>
+    {onSpan&&canSpan(x)&&<button type="button" className="span-grip is-end" disabled={!ready} aria-label={x.title+(x.spanDays?' 종료일 조절':' 여러 날로 늘리기')}
+      title={(scope==='week'?'다른 날짜 칸':'위쪽 날짜')+'까지 끌면 그날까지 이어져요. 방향키로도 조절할 수 있어요.'}
+      onPointerDown={e=>span.begin(e,x,'end')} onKeyDown={e=>span.key(e,x,'end')}/>}
   </li>;
   function dayRows(d: string) {
-    const regular=listRecords(items,d,'day').filter(workItem);
+    const regular=listRecords(items,d,'day').filter(listed);
     const open=regular.filter(x=>!x.done), done=regular.filter(x=>x.done);
     return <>
       <h3 className="list-section-label">할 일 <small>{open.length}</small></h3>
@@ -84,13 +102,14 @@ export function TaskListView({scope='day',onScope,date,items:records,palette,lab
 
     </>;
   }
-  return <section className={'task-page'+(scope==='week'?' is-week-board':'')} aria-label="할 일 목록">
+  return <section className={'task-page'+(scope==='week'?' is-week-board':'')+(held?' is-spanning':'')} aria-label="할 일 목록">
+    {held&&<div className="span-tip" aria-hidden="true" style={{left:held.x,top:held.y}}>{spanLabel(held.date,held.end)}</div>}
     {onScope && <MotionTabs className="list-scope" label="목록 기간" labels={['하루','주간']}
       value={scope==='day'?0:1} onChange={i=>onScope(i===0?'day':'week')}/>}
     <div ref={content} className="task-list-scroll" data-list-scroll="" role="region" tabIndex={0} aria-label={scope==='day'?'하루 목록':'주간 보드'}>
       <div className="task-page-inner">
-        {scope==='day'?<nav className="list-week" aria-label="목록 날짜 선택">{week.map(d=><button type="button" key={d} data-list-date={d} aria-pressed={d===date} aria-label={d+' 할 일'} className={d===today()?'is-today':''} onClick={()=>onDate(d)}>
-          <span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong><i aria-hidden="true" className={items.some(x=>occursOn(x,d)&&workItem(x)&&!x.done)?'has-items':''}/>
+        {scope==='day'?<nav className="list-week" aria-label="목록 날짜 선택">{week.map(d=><button type="button" key={d} data-list-date={d} aria-pressed={d===date} aria-label={d+' 할 일'} className={(d===today()?'is-today':'')+inSpan(d)} onClick={()=>onDate(d)}>
+          <span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong><i aria-hidden="true" className={items.some(x=>occursOn(x,d)&&listed(x)&&!x.done)?'has-items':''}/>
         </button>)}</nav>:null}
         <form className="list-capture plop-drop" onSubmit={e=>{e.preventDefault();void capture();}}>
           <PlopRipple signal={ripple.signal}/><span className="plop-drop-dot" aria-hidden="true"/>
@@ -99,7 +118,7 @@ export function TaskListView({scope='day',onScope,date,items:records,palette,lab
           <button type="submit" className="icon-button" aria-label="목록에 담기" disabled={!ready||!text.trim()||working}><Icon name="send" size={17}/></button>
         </form>
         <div className="list-feedback" role="status">{message}</div>
-        {scope==='week'?<div className="week-board" aria-label="이번 주 할 일 보드">{week.map(d=><section className={'week-card'+(d===today()?' is-today':'')} data-list-date={d} key={d} aria-label={d+' 보드'}>
+        {scope==='week'?<div className="week-board" aria-label="이번 주 할 일 보드">{week.map(d=><section className={'week-card'+(d===today()?' is-today':'')+inSpan(d)} data-list-date={d} key={d} aria-label={d+' 보드'}>
           <header><button type="button" className="week-card-date" aria-current={d===today()?'date':undefined} aria-pressed={d===date} onClick={()=>onDate(d)}><span>{weekdayName(d)}</span><strong>{Number(d.slice(-2))}</strong>{d===today()&&<small>오늘</small>}</button><button type="button" className="icon-button" aria-label={d+'에 할 일 담기'} onClick={()=>{onDate(d);input.current?.focus();}}>+</button></header>
           {dayRows(d)}
         </section>)}</div>:<div className="list-day-content" data-list-date={date}>{dayRows(date)}</div>}

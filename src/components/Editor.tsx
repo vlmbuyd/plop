@@ -1,9 +1,9 @@
-import {lastDay,spanLength} from '../periodTask';
+import {canSpan,lastDay,MAX_SPAN,spanLength} from '../periodTask';
 import {useImeEnter} from '../useImeEnter';
 import {Select} from './Select';
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  addDays, canSplit, isBirthday, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
+  addDays, canSplit, isDue, categoryKey, categoryLabel, clock, colorOf, inMonthView, isSleepSlice, minutes, overlaps, splitAtMidnight, today, validate,
   type CategoryColors, type CategoryLabels, type Item,
 } from '../domain';
 import {Icon} from './Icon';
@@ -208,9 +208,10 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
               {draft.date && draft.spanDays ? <>
                 <span>–</span>
                 <DatePicker label="종료일" value={lastDay(draft)} onChange={end=>{
-                  if (end && (end<draft.date || spanLength(draft.date,end)>366)) { setError('시작일부터 366일 이내로 선택해 주세요.'); return; }
+                  if (end && (end<draft.date || spanLength(draft.date,end)>MAX_SPAN)) { setError('시작일부터 366일 이내로 선택해 주세요.'); return; }
                   set('spanDays',end && end!==draft.date ? spanLength(draft.date,end) : undefined);
                 }}/>
+                <small className="muted">{draft.spanDays}일</small>
                 <button type="button" className="link" onClick={()=>set('spanDays',undefined)}>하루만</button>
               </> : draft.date && (draft.time ? <>
                 <TimePicker label="시작" value={draft.time} onChange={v => set('time', v)} />
@@ -220,8 +221,8 @@ export function Editor({draft: initial, isNew, items, palette: baseColors, categ
                   <Icon name="close" size={14} />
                 </button>
               </> : <button type="button" className="ghost small ed-time-add" onClick={() => set('time', '09:00')}><Icon name="plus" size={15} />시간 정하기</button>)}
-              {draft.date && !draft.time && !draft.spanDays && !repeating && !draft.routine && !draft.google && !isBirthday(draft) && draft.kind!=='note' && !isDue(draft) &&
-                <button type="button" className="ghost small" onClick={()=>set('spanDays',2)}>여러 날</button>}
+              {!draft.spanDays && !repeating && canSpan({...draft, time: ''}) &&
+                <button type="button" className="ghost small" title="시간 없이 며칠 동안 이어 적기" onClick={()=>{set('time','');set('spanDays',2);}}>여러 날</button>}
             </div>
             {!draft.spanDays && <RepeatOptions draft={draft} original={initial} items={items} value={repeat} onChange={setRepeat} />}
           </div>

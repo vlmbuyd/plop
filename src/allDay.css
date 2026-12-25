@@ -95,9 +95,26 @@
 }
 .period-strip {display:grid;grid-template-columns:var(--gutter) minmax(0,1fr);padding-right:var(--sbw,0);border-bottom:1px solid var(--line);flex:none}
 .period-strip>span {text-align:center;padding:7px 0;color:var(--muted);font-size:12px}
-.period-strip>div {display:grid;gap:3px 0;padding:3px 0;max-height:96px;overflow:auto;scrollbar-width:none}
-.period-ticket {display:flex;margin-inline:2px;min-width:0;background:var(--c-bg);color:var(--c-fg);border-left:3px solid var(--c-bd);border-radius:7px}
+.period-strip>div {display:grid;grid-auto-flow:row dense;gap:3px 0;padding:3px 0;max-height:96px;overflow:auto;scrollbar-width:none}
+.period-ticket {position:relative;display:flex;align-items:center;margin-inline:2px;padding-left:9px;min-width:0;height:26px;background:var(--c-bg);color:var(--c-fg);border-radius:7px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c-bd) 24%,transparent)}
 .period-ticket.is-done {opacity:.58}
-.period-ticket button {min-width:0;flex:1;padding:4px 8px;border:none;background:transparent;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;color:inherit}
-.period-ticket .period-grip {cursor:ew-resize;touch-action:none;flex:0 0 24px;opacity:.72}
-.period-ticket .period-grip:hover {background:#ffffff18}
+.period-ticket.is-held {box-shadow:inset 0 0 0 1px var(--c-bd)}
+.period-ticket input[type=checkbox] {--chk:var(--c-bd);flex:none;width:14px;height:14px;border-radius:50%}
+.period-title {min-width:0;flex:1;height:100%;padding:0 12px 0 7px;border:0;background:transparent;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px;font-weight:550;color:inherit;cursor:grab;user-select:none}
+.period-title small {margin-left:7px;font-size:11px;font-weight:400;opacity:.75}
+
+/* The edge that stretches a card over more days, in the timetable and in the list. */
+.span-grip {position:absolute;z-index:2;top:0;bottom:0;width:11px;padding:0;border:0;background:transparent;color:inherit;cursor:ew-resize;touch-action:none}
+.span-grip.is-end {right:0}
+.span-grip.is-start {left:0}
+.span-grip::after {content:'';position:absolute;top:50%;left:50%;width:3px;height:min(14px,60%);border-radius:2px;background:var(--c-bd);transform:translate(-50%,-50%);opacity:0}
+.period-ticket .span-grip::after {opacity:.45}
+:is(.period-ticket,.tl-lane-card,.list-task):hover .span-grip::after,.span-grip:focus-visible::after,.is-held .span-grip::after {opacity:.9}
+.tl-lane-card:has(.span-grip) {padding-right:7px}
+@media (hover:none) {.span-grip {width:18px}.span-grip::after {opacity:.6}}
+.is-spanning, .is-spanning * {cursor:ew-resize!important;user-select:none}
+.span-draft {position:absolute;z-index:4;height:24px;padding:0 2px;pointer-events:none}
+.span-draft span {display:block;height:100%;padding:0 9px;line-height:24px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:6px;background:var(--c-bg,color-mix(in srgb,var(--now) 24%,#1b1d22));color:var(--c-fg,var(--text));box-shadow:inset 0 0 0 1px var(--c-bd,var(--now)),0 4px 14px #0006}
+.span-draft b {font-weight:600;margin-right:4px}
+.span-tip {position:fixed;z-index:60;padding:5px 9px;border-radius:8px;background:var(--surface-3);color:var(--text);font-size:12px;white-space:nowrap;box-shadow:0 4px 14px #0006;pointer-events:none;transform:translate(14px,12px)}
+.week-card.in-span,.list-week button.in-span {border-color:color-mix(in srgb,var(--now) 60%,transparent);background:color-mix(in srgb,var(--now) 8%,transparent)}

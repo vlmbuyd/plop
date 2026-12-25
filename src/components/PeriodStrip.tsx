@@ -1,42 +1,39 @@
-import React, {useState} from 'react';
-import {addDays, shortDate, type Item, type CategoryColors} from '../domain';
-import {lastDay, spanLength} from '../periodTask';
+import React from 'react';
+import {type CategoryColors, type Item} from '../domain';
+import {canSpan, lastDay, spanLabel} from '../periodTask';
+import type {SpanDrag} from '../useSpanDrag';
 import {toneStyle} from './cards';
 
 type Props = {
-  items: Item[]; dates: string[]; palette: CategoryColors; busy: boolean;
-  open: (x:Item)=>void; change: (next:Item, before:Item, morning:boolean)=>void;
+  items: Item[]; dates: string[]; palette: CategoryColors; busy: boolean; span: SpanDrag;
+  onOpen: (x: Item) => void; onToggleDone: (x: Item) => void;
 };
 
-export function PeriodStrip({items, dates, palette, busy, open, change}: Props) {
-  const [preview,setPreview] = useState<{id:string; end:string}>();
-  const visible = items.filter(x => x.spanDays && x.date <= dates.at(-1)! && lastDay(x) >= dates[0]);
-  if (!visible.length) return null;
-  function resize(x:Item,end:string) {
-    setPreview(undefined);
-    if (busy || end < x.date || end === lastDay(x) || spanLength(x.date,end)>366) return;
-    change({...x,spanDays:spanLength(x.date,end)===1?undefined:spanLength(x.date,end),updatedAt:new Date().toISOString()},x,false);
-  }
+/** Work over several days, as one bar across the date columns. Either end stretches; the bar itself moves. */
+export function PeriodStrip({items, dates, palette, busy, span, onOpen, onToggleDone}: Props) {
+  const first = dates[0], last = dates.at(-1)!;
+  const held = span.preview;
+  const bars = items.filter(x => x.spanDays).map(x => held?.item?.id === x.id ? {x, date: held.date, end: held.end} : {x, date: x.date, end: lastDay(x)})
+    .filter(b => b.date <= last && b.end >= first)
+    .sort((a, b) => a.x.date.localeCompare(b.x.date) || lastDay(b.x).localeCompare(lastDay(a.x)) || a.x.id.localeCompare(b.x.id));
+  if (!bars.length) return null;
   return <div className="period-strip">
     <span>기간</span>
-    <div style={{gridTemplateColumns:'repeat('+dates.length+',minmax(0,1fr))'}}>
-      {visible.map((x,i)=>{
-        const end=preview?.id===x.id?preview.end:lastDay(x);
-        const label=x.title+' · '+shortDate(x.date)+' – '+shortDate(end);
-        return <div key={x.id} data-item-id={x.id} className={'period-ticket'+(x.done?' is-done':'')}
-          style={{...toneStyle(x,palette), gridRow:i+1, gridColumn:(Math.max(0,dates.indexOf(x.date))+1)+' / '+(end>dates.at(-1)!?dates.length+1:dates.indexOf(end)+2)}}>
-          <button type="button" title={label} onClick={()=>open(x)}>{x.date<dates[0]?'← ':''}{x.title}{end>dates.at(-1)!?' →':''}</button>
-          {lastDay(x)<=dates.at(-1)! && <button type="button" className="period-grip" disabled={busy} aria-label={x.title+' 종료일 조절'} title="끌거나 방향키로 종료일 조절"
-            onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();resize(x,addDays(lastDay(x),e.key==='ArrowRight'?1:-1));}}}
-            onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);}}
-            onPointerMove={e=>{
-              if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
-              const rect=e.currentTarget.parentElement!.parentElement!.getBoundingClientRect();
-              const day=dates[Math.min(dates.length-1,Math.max(0,Math.floor((e.clientX-rect.left)*dates.length/rect.width)))];
-              if(day>=x.date && spanLength(x.date,day)<=366)setPreview({id:x.id,end:day});
-            }}
-            onLostPointerCapture={()=>setPreview(undefined)}
-            onPointerUp={()=>{if(preview?.id===x.id)resize(x,preview.end);}}>Ⅱ</button>}
+    <div style={{gridTemplateColumns: 'repeat(' + dates.length + ',minmax(0,1fr))'}}>
+      {bars.map(({x, date, end}) => {
+        const before = date < first, after = end > last, movable = canSpan(x);
+        const grip = (edge: 'start' | 'end') => <button type="button" className={'span-grip is-' + edge} disabled={busy}
+          aria-label={x.title + (edge === 'start' ? ' 시작일 조절' : ' 종료일 조절')} title={`끌거나 방향키로 ${edge === 'start' ? '시작일' : '종료일'} 조절`}
+          onPointerDown={e => span.begin(e, x, edge)} onKeyDown={e => span.key(e, x, edge)} />;
+        return <div key={x.id} data-item-id={x.id} className={'period-ticket' + (x.done ? ' is-done' : '') + (held?.item?.id === x.id ? ' is-held' : '')}
+          style={{...toneStyle(x, palette), gridColumn: `${before ? 1 : dates.indexOf(date) + 1} / ${after ? dates.length + 1 : dates.indexOf(end) + 2}`}}>
+          {movable && !before && grip('start')}
+          <input type="checkbox" checked={x.done} disabled={busy} aria-label={x.title + ' 완료'} onChange={() => onToggleDone(x)} />
+          <button type="button" className="period-title" title={x.title + ' ' + spanLabel(date, end)} aria-label={`${x.title} ${spanLabel(date, end)} 수정`}
+            onPointerDown={e => { if (movable && dates.length > 1) span.begin(e, x, 'move'); }} onClick={() => onOpen(x)}>
+            {before ? '← ' : ''}{x.title}<small>{spanLabel(date, end)}</small>{after ? ' →' : ''}
+          </button>
+          {movable && !after && grip('end')}
         </div>;
       })}
     </div>

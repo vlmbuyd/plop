@@ -19,7 +19,7 @@ type Session = {
   lastX: number;
   lastY: number;
   grab: number;
-  monthOffset: number;
+  dayOffset: number;
   column: HTMLElement | null;
   offset: number;
   touch: boolean;
@@ -129,7 +129,7 @@ export function useDrag(options: Options) {
       el?.setAttribute('data-drop-here', '');
       const span = session.current?.item.spanDays;
       if (el?.dataset.lane === 'month' && span) {
-        const first = addDays(el.dataset.alldayDate!, -session.current!.monthOffset);
+        const first = addDays(el.dataset.alldayDate!, -session.current!.dayOffset);
         const last = addDays(first, span - 1);
         for (const day of document.querySelectorAll<HTMLElement>('[data-lane="month"][data-allday-date]')) {
           if (day.dataset.alldayDate! >= first && day.dataset.alldayDate! <= last) {
@@ -151,7 +151,7 @@ export function useDrag(options: Options) {
     const lane = target.current?.dataset.lane;
     let label = '';
     if (s.trash) label = '놓으면 버려져요';
-    else if (s.listDrop?.date) label = shortDate(s.listDrop.date) + '에 놓기';
+    else if (s.listDrop?.date) label = s.item.spanDays ? shortDate(s.listDrop.date) + ' – ' + shortDate(addDays(s.listDrop.date, s.item.spanDays - 1)) : shortDate(s.listDrop.date) + '에 놓기';
     else if (s.listDrop) label = isDue(s.item) || s.item.kind === 'event' || s.item.done ? '날짜를 유지해야 하는 일정이에요' : '날짜 없이 모아 두기';
     else if (s.returning) label = '시간 미정으로';
     else if (hit) {
@@ -186,7 +186,8 @@ export function useDrag(options: Options) {
       if (hit || s.source === 'list') {
         s.trash = !!trash; s.overPanel = false; s.returning = false; s.preview = null;
         document.querySelector('[data-trash]')?.toggleAttribute('data-armed', s.trash);
-        if (hit) s.listDrop = hit.drop;
+        // A period grabbed on a later day keeps that day under the pointer.
+        if (hit) s.listDrop = s.dayOffset && hit.drop.date ? {date: addDays(hit.drop.date, -s.dayOffset)} : hit.drop;
         highlight(hit ? hit.el : null, hit ? hit.line : undefined);
         follow(s);
         return;
@@ -212,7 +213,7 @@ export function useDrag(options: Options) {
         if (s.source === 'panel') highlight(allday?.el ?? column?.el ?? null, column ? y - column.rect.top : undefined);
         if (allday?.el.dataset.lane === 'month') {
           // Keep the grabbed day under the pointer, including the middle of a span.
-          const date = addDays(allday.date, -s.monthOffset);
+          const date = addDays(allday.date, -s.dayOffset);
           preview = {...s.item, date, updatedAt: new Date().toISOString()};
           // An explicit drop from the panel should stay visible even for a short task.
           if (!inMonthView(preview)) preview.monthly = true;
@@ -325,6 +326,7 @@ export function useDrag(options: Options) {
       opts.current.onTrash?.(s.item);
       return;
     }
+    if (commit && s.listDrop && s.dayOffset && s.listDrop.date === s.item.date) return; // Order belongs to the first day.
     if (commit && s.listDrop) { opts.current.onListDrop?.(s.item, s.listDrop); return; }
     if (commit && s.source !== 'panel' && s.overPanel) {
       if (s.returning) opts.current.onReturn(s.item);
@@ -378,10 +380,11 @@ export function useDrag(options: Options) {
       const rect = column.getBoundingClientRect();
       grab = Math.max(0, Math.min(item.duration, opts.current.scale.minute(e.clientY - rect.top) - offset - minutes(item.time)));
     }
-    const grabbedDay = item.spanDays && e.currentTarget.closest<HTMLElement>('.m-day, .m-list')?.dataset.date;
-    const monthOffset = grabbedDay ? daysBetween(item.date, grabbedDay) : 0;
+    const day = item.spanDays ? e.currentTarget.closest<HTMLElement>('.m-day, .m-list, [data-list-date]')?.dataset : undefined;
+    const grabbedDay = day?.date ?? day?.listDate;
+    const dayOffset = grabbedDay ? daysBetween(item.date, grabbedDay) : 0;
     const s: Session = {
-      item, mode, source, grab, monthOffset, column, offset, started: false, preview: null,
+      item, mode, source, grab, dayOffset, column, offset, started: false, preview: null,
       startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
       touch: e.pointerType === 'touch',
     };

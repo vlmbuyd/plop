@@ -1,4 +1,5 @@
-import {occasion} from '../periodTask';
+import {canSpan, lastDay, occasion, spanLabel} from '../periodTask';
+import {useSpanDrag, type SpanDrag} from '../useSpanDrag';
 import {PeriodStrip} from './PeriodStrip';
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -32,7 +33,7 @@ type Props = {
   ready: boolean;
   drag: Drag;
   selection?: Range;
-  onCreate: (date: string, time: string, duration?: number, deadline?: boolean, selection?: Range) => void;
+  onCreate: (date: string, time: string, duration?: number, deadline?: boolean, selection?: Range, spanDays?: number) => void;
   onOpen: (item: Item) => void;
   onToggleDone: (item: Item) => void;
   onAgenda: (date: string) => void;
@@ -133,11 +134,11 @@ function FoldControl({fold, onToggleFold, onFoldHours}: Pick<Props, 'fold' | 'on
 export const inLane = (x: Item) => isDue(x) || (!x.time && (x.kind !== 'task' || x.priority === '높음' || isBirthday(x) || occasion(x)));
 
 type LaneProps = Pick<Props, 'dates' | 'items' | 'palette' | 'busy' | 'ready' | 'drag' | 'onCreate' | 'onOpen' | 'onToggleDone'> & {
-  due: boolean; days: string[]; currentDate: string; strip: React.CSSProperties;
+  due: boolean; days: string[]; currentDate: string; strip: React.CSSProperties; span: SpanDrag;
 };
 
 /** The two rows scroll with the dates. Only the expanded day's list can scroll vertically. */
-function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy, ready, drag, onCreate, onOpen, onToggleDone}: LaneProps) {
+function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy, ready, drag, onCreate, onOpen, onToggleDone, span}: LaneProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState('');
   const label = due ? '일정' : '할 일';
@@ -156,6 +157,10 @@ function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy,
     const count = groups.get(d)?.length ?? 0;
     return d === expanded && count > 2 ? Math.min(5, count + 1) : Math.min(2, count);
   }));
+  // Existing periods stretch in their own row; one day being stretched, or a new range, is drawn here.
+  const held = span.preview?.item?.spanDays ? undefined : span.preview;
+  const from = held && Math.max(0, dates.indexOf(held.date));
+  const to = held && (dates.includes(held.end) ? dates.indexOf(held.end) : dates.length - 1);
   const toggleLabel = `${label} 목록 ${collapsed ? '펼치기' : '접기'}`;
   return (
     <div className={`tl-lane is-${lane}${collapsed ? ' is-collapsed' : ''}`} role="group" aria-label={name}
@@ -182,7 +187,7 @@ function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy,
               <div key={d} className={`tl-lane-cell${d === currentDate ? ' is-today' : ''}${list.length ? ' has-items' : ''}`}
                 inert={!inView} aria-hidden={!inView || undefined} data-allday-date={inView ? d : undefined} data-lane={lane}>
                 <button type="button" className="tl-lane-add" disabled={!ready || busy} title={`${action} 추가`}
-                  aria-label={`${action} 추가`} onClick={() => onCreate(d, '', undefined, due)}>
+                  aria-label={`${action} 추가`} onPointerDown={e => { if (dates.length > 1) span.draw(e, d); }} onClick={() => onCreate(d, '', undefined, due)}>
                   <Icon name="plus" size={13} />
                 </button>
                 {list.length > 0 && (collapsed ?
@@ -202,6 +207,9 @@ function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy,
                               onPointerDown={e => { if (!isBirthday(x)) drag.begin(e, x, 'move', 'allday'); }} onClick={() => onOpen(x)}>
                               <PriorityFlag item={x} /><RoutineIcon item={x} />{time && <time>{isDue(x) ? '마감 ' : ''}{time} </time>}{x.title}
                             </button>
+                            {dates.length > 1 && canSpan(x) && <button type="button" className="span-grip is-end" disabled={busy}
+                              aria-label={`${x.title} 여러 날로 늘리기`} title="옆 날짜까지 끌면 여러 날로 이어져요. 방향키로도 조절할 수 있어요."
+                              onPointerDown={e => span.begin(e, x, 'end')} onKeyDown={e => span.key(e, x, 'end')} />}
                           </div>
                         );
                       })}
@@ -216,9 +224,19 @@ function AllDayLane({due, days, dates, currentDate, strip, items, palette, busy,
             );
           })}
         </div>
+        {held && <div className="span-draft" aria-hidden="true" style={{...(held.item && toneStyle(held.item, palette)), top: held.top,
+          left: `${from! / dates.length * 100}%`, width: `${(to! - from! + 1) / dates.length * 100}%`}}>
+          <span><b>{held.item?.title ?? '새 일정'}</b> {spanLabel(held.date, held.end)}</span>
+        </div>}
       </div>
     </div>
   );
+}
+
+/** The timetable column nearest to the pointer, also above or below the row itself. */
+function columnDay(root: HTMLElement, x: number) {
+  const cells = [...root.querySelectorAll<HTMLElement>('[data-lane="due"][data-allday-date]')];
+  return (cells.find(el => x < el.getBoundingClientRect().right) ?? cells.at(-1))?.dataset.alldayDate;
 }
 
 export function Timeline(props: Props) {
@@ -536,13 +554,28 @@ export function Timeline(props: Props) {
   }
 
   const hours = Array.from({length: scale.lastMinute / 60}, (_, h) => h).filter(h => !scale.active || h < fold.start || h >= fold.end);
-  const laneProps = {days: all, dates, currentDate: now.date, strip, items: shown, palette, busy, ready, drag,
+  const spanDrag = useSpanDrag({busy: busy || !ready, dayAt: columnDay,
+    onCreate: (date, spanDays) => props.onCreate(date, '', undefined, true, undefined, spanDays),
+    onChange(next, before) {
+      // Back to one day, it stays in this row like anything else dropped here.
+      if (!next.spanDays && !inLane(next)) next.priority = '높음';
+      if ((document.activeElement as HTMLElement | null)?.closest('.span-grip')) spanFocus.current = next.id;
+      props.onNudge(next, before, false);
+    }});
+  const spanFocus = useRef('');
+  useEffect(() => {
+    // Stretching from one day to two moves the card to the row above; the keyboard follows it.
+    if (busy || !spanFocus.current) return;
+    document.querySelector<HTMLElement>(`.timeline [data-item-id="${spanFocus.current}"] .span-grip.is-end`)?.focus({preventScroll: true});
+    spanFocus.current = '';
+  }, [items, busy]);
+  const laneProps = {span: spanDrag, days: all, dates, currentDate: now.date, strip, items: shown, palette, busy, ready, drag,
     onCreate: props.onCreate, onOpen: props.onOpen, onToggleDone: props.onToggleDone};
 
   const held = drag.view?.source === 'panel' && items.find(x => x.id === drag.view?.id);
   const dateDrop = held && canDateTask(held);
   return (
-    <div className={`timeline${range ? ' is-selecting' : ''}${drag.view ? ' is-moving' : ''}`} style={{'--hour': `${scale.hourHeight}px`, '--sbw': `${scrollbar}px`} as React.CSSProperties}>
+    <div className={`timeline${range ? ' is-selecting' : ''}${spanDrag.preview ? ' is-spanning' : ''}${drag.view ? ' is-moving' : ''}`} style={{'--hour': `${scale.hourHeight}px`, '--sbw': `${scrollbar}px`} as React.CSSProperties}>
       <div className="tl-head">
         <div className="tl-corner" />
         <div className="tl-viewport">
@@ -562,7 +595,7 @@ export function Timeline(props: Props) {
         </div>
         </div>
       </div>
-      <PeriodStrip items={items} dates={dates} palette={palette} busy={busy} open={props.onOpen} change={props.onNudge}/>
+      <PeriodStrip items={items} dates={dates} palette={palette} busy={busy} span={spanDrag} onOpen={props.onOpen} onToggleDone={props.onToggleDone} />
       <AllDayLane {...laneProps} due />
 
       <div className="tl-fold-dock">
